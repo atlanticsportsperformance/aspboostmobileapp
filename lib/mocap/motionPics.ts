@@ -16,7 +16,7 @@
 
 export const PICS_CSS = String.raw`
 .pic{display:block;width:100%}
-.g3{position:relative;height:260px;margin:0 -16px;touch-action:none;cursor:grab}.g3 canvas{display:block}
+.g3{position:relative;height:260px;margin:0 -16px;touch-action:pan-y;cursor:grab}.g3 canvas{display:block}
 .lead{display:flex;gap:16px;align-items:center;margin-top:14px}
 .lead .big{flex:none;min-width:76px;font-size:40px;font-weight:800;letter-spacing:-1.6px;line-height:1;font-variant-numeric:tabular-nums}
 .lead .big small{font-size:13px;color:var(--mute);font-weight:700;letter-spacing:0}
@@ -126,6 +126,7 @@ function pitching(){
       T(rub,107,'rubber','middle')+T(rub+HT*.8,76,'elite 80%','middle','#9ca3af')+T(rub+HT,107,'your height','end')+'</svg>'+
       lead(Math.round(st),'%','Your stride was '+Math.round(st)+'% of your height. A longer stride lets you release the ball closer to the plate.')));
   }
+  if(!out.length)out.push(sec(CFG.videoUrl?'Video and 3D only':'3D only','','<p class="note">This throw hasn’t been broken down into numbers yet, so there are no pictures for it.</p>'));
   show(out);
 
   var kp=$('kp');
@@ -159,7 +160,7 @@ function stage3(el,cam,tgt,build){
   sc.add(new THREE.HemisphereLight(0xffffff,0x1b2430,1.05));var dl=new THREE.DirectionalLight(0xffffff,.5);dl.position.set(1,3,2);sc.add(dl);
   var oc=new THREE.OrbitControls(c,r.domElement);oc.enablePan=false;oc.enableZoom=false;oc.minPolarAngle=.25;oc.maxPolarAngle=1.52;oc.target.set(tgt[0],tgt[1],tgt[2]);oc.update();
   build(sc);var q=false;function draw(){q=false;r.render(sc,c)}oc.addEventListener('change',function(){if(!q){q=true;requestAnimationFrame(draw)}});draw();
-  el.addEventListener('pointerdown',lock);
+  orbitGate(el,oc);
   if(window.ResizeObserver)new ResizeObserver(function(){var w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setSize(w,h);c.aspect=w/h;c.updateProjectionMatrix();draw()}).observe(el);
 }
 function V(x,y,z){return new THREE.Vector3(x,y,z)}

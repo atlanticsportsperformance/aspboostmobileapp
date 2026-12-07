@@ -61,7 +61,7 @@ const HTML = String.raw`<!doctype html>
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
-.body{padding:0 16px}
+.body{padding:0 16px}#root{padding-bottom:28px}
 .section{padding:18px 0}
 .hairline{height:1px;background:var(--hair);margin-bottom:18px}
 .ebrow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
@@ -78,7 +78,7 @@ html,body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSy
 .chip{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--rule);color:var(--sub);font:700 12.5px/1.2 inherit;cursor:pointer;font-family:inherit;white-space:nowrap}
 .chip.on{background:#1b2430;border-color:#2a3442;color:#fff}
 .note{color:var(--mute);font-size:11px;line-height:1.45}
-.stage{position:relative;width:100%;height:430px;margin-top:14px;background:#000;overflow:hidden;touch-action:none}
+.stage{position:relative;width:100%;height:430px;margin-top:14px;background:#000;overflow:hidden;touch-action:pan-y}
 .stage canvas{display:block}
 .vmodes{display:flex;gap:6px;margin-top:14px;padding:0 16px}.vmodes .chip{padding:7px 13px}
 .stage.split{height:auto}.stage.split .pip{top:0;left:0;right:0;width:100%;height:auto;aspect-ratio:16/9;border-radius:0;border:0;border-bottom:1px solid var(--hair)}
@@ -156,13 +156,31 @@ document.documentElement.style.setProperty('--acc',ACC);
 
 // ── height → RN (WebView sits inside the RN ScrollView) ──
 var lastH=0;
-function reportHeight(){var h=Math.ceil($('root').getBoundingClientRect().height)+2;if(Math.abs(h-lastH)>1){lastH=h;post({type:'height',h:h})}}
+function reportHeight(){var h=Math.ceil($('root').getBoundingClientRect().bottom+(window.scrollY||0))+2;if(Math.abs(h-lastH)>1){lastH=h;post({type:'height',h:h})}}
 if(window.ResizeObserver)new ResizeObserver(reportHeight).observe($('root'));
 window.addEventListener('load',reportHeight);
 // ── scroll lock while a finger is on the stage / scrubber ──
 function lock(){post({type:'lock'})}
 function unlock(){post({type:'unlock'})}
-$('stage').addEventListener('pointerdown',lock);
+// One finger moving up/down scrolls the page; sideways (or two fingers) spins the 3D.
+// Without this every swipe that starts on a 3D area tips the camera instead of scrolling.
+function orbitGate(el,ctl){
+  var sx=0,sy=0,mode=0;
+  function end(){mode=0;ctl.enabled=true}
+  // capture runs before OrbitControls' own listener: a second finger must find it enabled to start a pinch
+  el.addEventListener('touchstart',function(e){ctl.enabled=true;if(e.touches.length>1&&mode!==1){mode=1;lock()}},{capture:true,passive:true});
+  el.addEventListener('touchstart',function(e){
+    if(e.touches.length>1)return;
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;mode=0;ctl.enabled=false},{passive:true});
+  el.addEventListener('touchmove',function(e){
+    if(mode||e.touches.length!==1)return;
+    var dx=Math.abs(e.touches[0].clientX-sx),dy=Math.abs(e.touches[0].clientY-sy);
+    if(dx<6&&dy<6)return;
+    if(dx>=dy){mode=1;ctl.enabled=true;lock()}else mode=2},{capture:true,passive:true});
+  el.addEventListener('touchend',function(e){if(!e.touches.length)end()},{capture:true,passive:true});
+  el.addEventListener('touchcancel',end,{capture:true,passive:true});
+  el.addEventListener('mousedown',lock);
+}
 $('scrub').addEventListener('pointerdown',lock);
 window.addEventListener('pointerup',unlock);
 window.addEventListener('pointercancel',unlock);
@@ -349,6 +367,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 stage.insertBefore(renderer.domElement,stage.firstChild);
 var controls=new THREE.OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true; controls.dampingFactor=.08; controls.minDistance=.5; controls.maxDistance=15; controls.enablePan=false;
+orbitGate(stage,controls);
 
 scene.add(new THREE.AmbientLight(0xffffff,.45));
 scene.add(new THREE.HemisphereLight(0xb0d0ff,0x1a1a1a,.4));
