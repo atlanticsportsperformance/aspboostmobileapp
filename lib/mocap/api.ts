@@ -27,6 +27,8 @@ export interface MocapSession {
   category: string
   athlete_throws: string
   mocap_pitches: MocapPitch
+  /** Every take of the session that is on the cloud, in pitch order. Older API deploys omit it. */
+  takes?: MocapPitch[]
 }
 
 /** Pitching events (seconds from capture start). */
@@ -64,6 +66,49 @@ export interface MocapPitchDetail {
   windmillHistory?: unknown
   videoUrl: string | null
   c3dUrl: string | null
+  /** Every camera angle of this take (signed URLs). Older API deploys omit these. */
+  cameras?: { index: number; url: string }[]
+  defaultCamera?: number | null
+  sessionId?: string | null
+}
+
+type V3 = [number, number, number]
+
+/** One swing's bat-and-ball numbers (lib/mocap/swing-contact-summary.ts on the server). */
+export interface SwingContactLite {
+  pitchId: string
+  pitchNumber: number | null
+  bats: 'R' | 'L'
+  batPeakMph: number
+  pitchMph: number | null
+  pitchDescentDeg: number | null
+  exitMph: number | null
+  launchDeg: number | null
+  barrelSpotIn: number
+  heightMissIn: number
+  attackDeg: number
+  onLineIn: number
+  outFrontIn: number
+  contactHeightIn: number
+  acrossIn: number
+  squaredUpPct: number | null
+  maxExitMph: number
+  sweetSpotPct: number | null
+  zone: { bottomIn: number; topIn: number } | null
+}
+
+/** The open swing: numbers plus the 3D bat path (contact frame, metres: x → pitcher, y → pull side, z up). */
+export interface SwingContactFull extends SwingContactLite {
+  path: { ms: number; handle: V3; tip: V3; sweet: V3; mph: number }[]
+  pitchLine: V3[]
+  exitLine: V3[]
+  carryFt: number | null
+  plus: { batMph: number; exitMph: number; carryFt: number } | null
+}
+
+export interface SwingContactResponse {
+  swing: SwingContactFull | null
+  session: SwingContactLite[]
 }
 
 /** True for hitting categories (baseball_hitting, softball_hitting). */
@@ -147,4 +192,24 @@ export async function fetchC3DBinary(signedUrl: string): Promise<ArrayBuffer> {
     throw new Error(`Failed to fetch C3D file: ${res.status}`)
   }
   return res.arrayBuffer()
+}
+
+/**
+ * Bat-and-ball contact for a hitting take and the rest of its session.
+ * `swing` is null when the take has no tracked bat and ball. Throws when the
+ * request fails (older API deploy, network), so callers can tell the two apart.
+ */
+export async function fetchSwingContact(
+  athleteId: string,
+  pitchId: string,
+  token: string
+): Promise<SwingContactResponse> {
+  const res = await fetch(`${API_URL}/api/athletes/${athleteId}/mocap/${pitchId}/contact`, {
+    headers: authHeaders(token),
+  })
+  if (!res.ok) {
+    throw new Error(`Failed to fetch swing contact: ${res.status}`)
+  }
+  const json = await res.json()
+  return { swing: json?.swing ?? null, session: Array.isArray(json?.session) ? json.session : [] }
 }

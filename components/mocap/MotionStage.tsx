@@ -1,9 +1,10 @@
 /**
  * MotionStage — the Motion tab of the mocap detail screen, rendered in one
- * WebView (see lib/mocap/motionStageHtml.ts). Video, 3D, scrubber, transport
- * and the live "At this frame" readouts all run inside the page off the same
- * rAF loop with the <video> as master clock, so nothing per-frame crosses
- * the bridge. The C3D is fetched inside the WebView; if that fails (CORS),
+ * WebView (see lib/mocap/motionStageHtml.ts). Video, 3D, scrubber and
+ * transport all run inside the page off the same rAF loop with the <video>
+ * as master clock, so nothing per-frame crosses the bridge. The picture
+ * sections underneath are drawn in the page too; RN only hands over the
+ * hitting contact summary and the pitching tier words once they've loaded. The C3D is fetched inside the WebView; if that fails (CORS),
  * RN fetches it once and injects it as base64.
  */
 
@@ -11,7 +12,7 @@ import React, { forwardRef, useImperativeHandle, useMemo, useRef, useState, useE
 import { Alert, Share, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { fetchC3DBinary, isHittingDetail, type MocapPitchDetail } from '../../lib/mocap/api';
+import { fetchC3DBinary, isHittingDetail, type MocapPitchDetail, type SwingContactResponse } from '../../lib/mocap/api';
 import { buildMotionStageHtml, MESH_BASE_URL } from '../../lib/mocap/motionStageHtml';
 
 export interface MotionStageHandle {
@@ -23,6 +24,10 @@ interface Props {
   accent: string;
   active: boolean;
   onScrollLock?: (locked: boolean) => void;
+  /** Hitting: the bat-and-ball summary. undefined = still loading, null = none for this swing. */
+  contact?: SwingContactResponse | null;
+  /** Pitching: tier word per metric key for the key-position cards. */
+  tiers?: Record<string, { label: string; color: string }> | null;
 }
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -42,13 +47,14 @@ function bufferToBase64(buf: ArrayBuffer): string {
 }
 
 const MotionStage = forwardRef<MotionStageHandle, Props>(function MotionStage(
-  { detail, accent, active, onScrollLock },
+  { detail, accent, active, onScrollLock, contact, tiers },
   ref,
 ) {
   const webRef = useRef<WebView>(null);
   const [height, setHeight] = useState(1050);
   const fallbackDone = useRef(false);
   const exportParts = useRef<string[]>([]);
+  const pageLoaded = useRef(false);
   const p = detail.pitch;
   const hitting = isHittingDetail(detail);
 
@@ -64,13 +70,26 @@ const MotionStage = forwardRef<MotionStageHandle, Props>(function MotionStage(
         handedness: p.handedness ?? null,
         scalarMetrics: p.scalarMetrics ?? null,
         batSpeed: p.batSpeed ?? null,
+        cameras: detail.cameras ?? [],
+        defaultCamera: detail.defaultCamera ?? null,
       }),
     // Signed URLs rotate on refresh; rebuild only when the capture changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [p.id, detail.c3dUrl, detail.videoUrl, accent, hitting],
   );
 
-  useEffect(() => { fallbackDone.current = false; }, [html]);
+  useEffect(() => { fallbackDone.current = false; pageLoaded.current = false; }, [html]);
+
+  // The page ignores these until it has loaded, so they are sent again on load.
+  const pushPictures = () => {
+    if (!pageLoaded.current) return;
+    const js: string[] = [];
+    if (hitting && contact !== undefined) js.push(`window.__setContact && window.__setContact(${JSON.stringify(contact).replace(/</g, '\\u003c')});`);
+    if (!hitting && tiers) js.push(`window.__setTiers && window.__setTiers(${JSON.stringify(tiers)});`);
+    if (js.length) webRef.current?.injectJavaScript(`${js.join('')}true;`);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(pushPictures, [contact, tiers, hitting]);
 
   useEffect(() => {
     webRef.current?.injectJavaScript(`window.__setActive && window.__setActive(${active ? 'true' : 'false'});true;`);
@@ -145,6 +164,7 @@ const MotionStage = forwardRef<MotionStageHandle, Props>(function MotionStage(
         mediaPlaybackRequiresUserAction={false}
         mixedContentMode="always"
         onMessage={onMessage}
+        onLoadEnd={() => { pageLoaded.current = true; pushPictures(); }}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         setSupportMultipleWindows={false}

@@ -22,7 +22,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
-import { fetchMocapSessions, type MocapSession } from '../lib/mocap/api';
+import { fetchMocapSessions, type MocapPitch, type MocapSession } from '../lib/mocap/api';
 import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { STEEL, fmt, Section, ScreenHeader, steelStyles } from '../components/hitting/steel';
@@ -301,8 +301,9 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
   // Latest assessment = newest session (in the active filter) with a highlight.
   const latest = useMemo(() => filteredSessions.find((s) => s.mocap_pitches) ?? null, [filteredSessions]);
 
-  const openSession = (session: MocapSession) => {
-    const pitch = session.mocap_pitches;
+  // Opens the session's highlight, or a chosen take; either way the detail screen gets every take.
+  const openSession = (session: MocapSession, take?: MocapPitch) => {
+    const pitch = take ?? session.mocap_pitches ?? session.takes?.[0];
     if (pitch) {
       navigation.navigate('MocapPitchDetail', {
         athleteId,
@@ -310,6 +311,7 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
         sessionId: session.id,
         sessionDate: session.session_date,
         category: session.category,
+        takes: session.takes ?? [],
       });
     }
   };
@@ -412,9 +414,13 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
                 const meta = metaFor(session.category);
                 const speed = topSpeed(session);
                 const side = sideTag(session, athleteBats);
+                const hit = meta.layout === 'hitting';
+                const takes = session.takes ?? [];
+                const takeVal = (t: MocapPitch) => (hit ? t.exit_velo_mph ?? t.bat_speed_mph : t.velocity_mph);
+                const bestVal = takes.reduce<number | null>((m, t) => { const v = takeVal(t); return v != null && (m == null || v > m) ? v : m; }, null);
                 return (
+                  <React.Fragment key={`${session.id}-${pitch?.id || idx}`}>
                   <TouchableOpacity
-                    key={`${session.id}-${pitch?.id || idx}`}
                     style={styles.sessRow}
                     activeOpacity={0.7}
                     onPress={() => openSession(session)}
@@ -430,7 +436,8 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
                       <Text style={styles.sessMeta}>
                         {[
                           pitch?.pitch_type ? pitch.pitch_type.toUpperCase() : null,
-                          pitch ? `${meta.layout === 'hitting' ? 'SWING' : 'THROW'} #${pitch.pitch_number}` : null,
+                          pitch ? `${hit ? 'SWING' : 'THROW'} #${pitch.pitch_number}` : null,
+                          takes.length > 1 ? `${takes.length} ${hit ? 'SWINGS' : 'THROWS'}` : null,
                         ].filter(Boolean).join(' · ') || meta.sport.toUpperCase()}
                       </Text>
                     </View>
@@ -444,6 +451,34 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
                       <Text style={styles.sessStatLabel}>{speed.label}</Text>
                     </View>
                   </TouchableOpacity>
+                  {/* The newest session lists every take, so any one opens in a tap. */}
+                  {idx === 0 && takes.length > 1 && (
+                    <View style={styles.takeList}>
+                      {takes.map((t, ti) => {
+                        const v = takeVal(t);
+                        const sub = hit
+                          ? (t.exit_velo_mph != null && t.bat_speed_mph != null ? `${fmt(t.bat_speed_mph)} mph bat` : null)
+                          : (t.pitch_type || null);
+                        return (
+                          <TouchableOpacity
+                            key={t.id}
+                            style={[styles.takeRow, ti === 0 && { borderTopWidth: 0 }]}
+                            activeOpacity={0.7}
+                            onPress={() => openSession(session, t)}
+                          >
+                            <View style={styles.takeTop}>
+                              <Text style={styles.takeName}>
+                                {v != null && v === bestVal ? '★ ' : ''}{hit ? 'Swing' : 'Throw'} #{t.pitch_number}
+                              </Text>
+                              <Text style={[styles.takeVal, { color: v == null ? STEEL.past : meta.accent }]}>{fmt(v)}</Text>
+                            </View>
+                            {sub ? <Text style={styles.takeSub}>{sub}</Text> : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                  </React.Fragment>
                 );
               })
             ) : (
@@ -558,6 +593,12 @@ const styles = StyleSheet.create({
   sessBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   sessDate: { color: STEEL.day, fontSize: 14.5, fontWeight: '700' },
   sessInline: { color: STEEL.mute, fontSize: 12, fontWeight: '600' },
+  takeList: { borderBottomWidth: 1, borderBottomColor: STEEL.rule },
+  takeRow: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: STEEL.rule },
+  takeTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  takeName: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  takeVal: { fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  takeSub: { color: STEEL.sub, fontSize: 12, marginTop: 3, fontVariant: ['tabular-nums'] },
   sessMeta: { color: STEEL.mute, fontSize: 9.5, fontWeight: '800', letterSpacing: 1, marginTop: 2 },
   sessStat: { alignItems: 'flex-end', minWidth: 52 },
   sessStatValue: { color: STEEL.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },

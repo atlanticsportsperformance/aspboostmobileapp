@@ -2,18 +2,22 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import type { StrictRowData } from '../../../lib/mocap/percentiles';
-import { Section, STEEL } from '../../hitting/steel';
+import { Kpi, KpiRow, Section, STEEL, fmt } from '../../hitting/steel';
+import type { SwingContactResponse } from '../../../lib/mocap/api';
 import { MetricSheet } from './MetricSheet';
 import { RadarHero, RadarKey } from './RadarHero';
 import { cap, fmtN, LEGEND, SHORT, velocityOpportunities, zN, zoneOf, type ReportDetail } from './model';
 import { useReportModel } from './useMocapScores';
 
 export function ReportTab({
-  detail, accent, onSelectEvent,
+  detail, accent, onSelectEvent, contact, onOpenTake,
 }: {
   detail: ReportDetail;
   accent: string;
   onSelectEvent?: (eventKey: string) => void;
+  /** Hitting: bat-and-ball summary of this swing and its session (absent while loading / when untracked). */
+  contact?: SwingContactResponse | null;
+  onOpenTake?: (pitchId: string) => void;
 }) {
   const { model, cohort } = useReportModel(detail);
   const [gsel, setGsel] = useState(-1);
@@ -103,6 +107,9 @@ export function ReportTab({
         </Section>
       )}
 
+      {/* ── Bat & ball (hitting, from the tracked bat and ball) ── */}
+      {hitting && contact?.swing && <BatBall detail={detail} contact={contact} accent={accent} onOpenTake={onOpenTake} />}
+
       {/* ── Metrics ── */}
       <Section title="METRICS" right="tap for detail">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
@@ -139,6 +146,78 @@ export function ReportTab({
         onSelectEvent={onSelectEvent}
       />
     </View>
+  );
+}
+
+function BatBall({ detail, contact, accent, onOpenTake }: {
+  detail: ReportDetail; contact: SwingContactResponse; accent: string; onOpenTake?: (pitchId: string) => void;
+}) {
+  const k = contact.swing!;
+  const all = contact.session;
+  const et = detail.pitch.eventTimes || {};
+  const ttc = et.contact != null && et.fm != null && et.contact > et.fm ? et.contact - et.fm : null;
+  const evs = all.map((x) => x.exitMph).filter((v): v is number => v != null);
+  const maxEv = evs.length ? Math.max(...evs) : null;
+  const avgEv = evs.length ? evs.reduce((a, b) => a + b, 0) / evs.length : null;
+  const lo = evs.length ? Math.min(...evs) - 6 : 0;
+  const scored = all.filter((x) => x.squaredUpPct != null);
+  const pct = (n: number, d: number) => (d ? fmt((n / d) * 100, 0) : '—');
+  return (
+    <>
+      <Section title="BAT & BALL" right="this swing">
+        <KpiRow>
+          <Kpi label="Bat speed" value={fmt(k.batPeakMph, 1)} unit="mph" note="peak through contact" />
+          <Kpi label="Exit velo" value={fmt(k.exitMph, 1)} unit="mph" color={accent} note="off the bat" />
+          <Kpi label="Smash" value={k.exitMph != null && k.batPeakMph > 0 ? fmt(k.exitMph / k.batPeakMph, 2) : '—'} note="EV ÷ bat speed" />
+        </KpiRow>
+        <KpiRow style={{ marginTop: 14 }}>
+          <Kpi label="Launch" value={fmt(k.launchDeg, 0)} unit="°" note="sweet spot 8–32°" />
+          <Kpi label="Attack angle" value={fmt(k.attackDeg, 0)} unit="°" note="bat path at contact" />
+          <Kpi label="Time to contact" value={fmt(ttc, 2)} unit="s" note="first move → contact" />
+        </KpiRow>
+      </Section>
+
+      {all.length > 1 && (
+        <Section title="SESSION CONTACT" right={`${all.length} swings`}>
+          <KpiRow>
+            <Kpi label="Squared-up" value={pct(scored.filter((x) => x.squaredUpPct! >= 80).length, scored.length)} unit="%" color={accent} />
+            <Kpi label="Sweet spot" value={pct(all.filter((x) => x.barrelSpotIn >= 4 && x.barrelSpotIn <= 8).length, all.length)} unit="%" />
+            <Kpi label="Avg / max EV" value={fmt(avgEv, 1)} unit={maxEv != null ? `/ ${fmt(maxEv, 1)}` : undefined} />
+          </KpiRow>
+        </Section>
+      )}
+
+      {all.length > 1 && (
+        <Section title="EVERY SWING" right={onOpenTake ? 'exit velo · tap to open' : 'exit velo'}>
+          {all.map((x, i) => (
+            <Pressable
+              key={x.pitchId}
+              style={[s.opp, i === 0 && { borderTopWidth: 0 }]}
+              onPress={() => { if (x.pitchId !== k.pitchId) onOpenTake?.(x.pitchId); }}
+            >
+              <View style={s.oppT}>
+                <Text style={[s.oppNm, x.pitchId === k.pitchId && { color: accent }]}>
+                  {x.exitMph != null && x.exitMph === maxEv ? '★ ' : ''}Swing #{x.pitchNumber ?? i + 1}
+                </Text>
+                <Text style={[s.oppMph, { color: x.exitMph == null ? STEEL.past : accent }]}>{fmt(x.exitMph, 1)}</Text>
+              </View>
+              <Text style={s.oppD}>
+                {[
+                  `${fmt(x.batPeakMph, 1)} mph bat`,
+                  x.launchDeg != null ? `${fmt(x.launchDeg, 0)}° launch` : null,
+                  x.squaredUpPct != null ? (x.squaredUpPct >= 80 ? 'squared up' : 'not squared') : null,
+                ].filter(Boolean).join(' · ')}
+              </Text>
+              <View style={s.oppBar}>
+                {x.exitMph != null && maxEv != null && (
+                  <View style={{ width: `${Math.max(4, ((x.exitMph - lo) / Math.max(1, maxEv - lo)) * 100)}%`, height: '100%', backgroundColor: accent, borderRadius: 2 }} />
+                )}
+              </View>
+            </Pressable>
+          ))}
+        </Section>
+      )}
+    </>
   );
 }
 

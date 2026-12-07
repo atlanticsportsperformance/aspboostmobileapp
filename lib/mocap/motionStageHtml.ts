@@ -6,8 +6,8 @@
  * — hitting). Everything frame-rate-sensitive lives inside the WebView:
  * the C3D is fetched + parsed here (never shipped over the bridge), the
  * <video> is the master clock so 3D ↔ video sync is exact, and the
- * scrubber / transport / "At this frame" readouts update from the same rAF
- * loop. The RN side only receives:
+ * scrubber / transport update from the same rAF loop. The picture sections
+ * under the transport come from ./motionPics. The RN side only receives:
  *   {type:'height', h}     → size the WebView inside the RN ScrollView
  *   {type:'lock'|'unlock'} → disable RN scroll while orbiting / scrubbing
  *   {type:'needC3D'}       → WebView fetch failed (CORS) — RN fetches and
@@ -16,8 +16,11 @@
  *   {type:'exportChunk', i, n, data} / {type:'exportDone', mime} → recorded
  *                            video (base64, chunked); RN saves + shares it
  *   {type:'exportError', message}
- * RN → WebView: window.__setActive(bool), window.__jumpTo(eventKey).
+ * RN → WebView: window.__setActive(bool), window.__jumpTo(eventKey),
+ * window.__setContact(json|null) (hitting pictures), window.__setTiers(map).
  */
+
+import { PICS_CSS, PICS_JS } from './motionPics';
 
 export type MotionMode = 'pitching' | 'hitting';
 
@@ -31,13 +34,16 @@ export interface MotionStageConfig {
   handedness: string | null;
   scalarMetrics: Record<string, number> | null;
   batSpeed: number | null;
+  /** Every camera angle of the take, in order; the row only shows with two or more. */
+  cameras: { index: number; url: string }[];
+  defaultCamera: number | null;
 }
 
 export const MESH_BASE_URL = 'https://aspboostapp.vercel.app/';
 
 export function buildMotionStageHtml(cfg: MotionStageConfig): string {
   const json = JSON.stringify(cfg).replace(/</g, '\\u003c');
-  return HTML.replace('__CFG__', json);
+  return HTML.replace('__PICS_CSS__', () => PICS_CSS).replace('__PICS_JS__', () => PICS_JS).replace('__CFG__', () => json);
 }
 
 const HTML = String.raw`<!doctype html>
@@ -100,13 +106,8 @@ html,body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSy
 .speeds{display:flex;background:var(--card);border-radius:999px;padding:3px}
 .speeds button{padding:7px 11px;border-radius:999px;border:0;background:none;color:var(--sub);font:700 12px/1 inherit;cursor:pointer;font-family:inherit}
 .speeds button.on{background:#1b2430;color:#fff}
-.readout{display:flex;justify-content:space-between;margin-top:12px;color:var(--mute);font-size:11px;font-weight:700;letter-spacing:.4px}
-.readout b{color:var(--day);font-weight:800}
-.afgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;margin-top:4px}
-.afr{display:flex;align-items:baseline;gap:6px;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)}
-.afr span{flex:1;color:#9ca3af;font-size:12px;font-weight:600}.afr b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}.afr small{color:#6b7280;font-size:10px;font-weight:700;width:24px}
 .hidden{display:none!important}
-.vmodes .xbtn{margin-left:auto;padding:7px 13px;border-radius:999px;border:0;background:var(--acc);color:#000;font:800 12.5px/1.2 inherit;font-family:inherit;cursor:pointer}
+#camsel{margin-top:8px}__PICS_CSS__.vmodes .xbtn{margin-left:auto;padding:7px 13px;border-radius:999px;border:0;background:var(--acc);color:#000;font:800 12.5px/1.2 inherit;font-family:inherit;cursor:pointer}
 .xover{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 .xover .xt{font-size:13px;font-weight:800;letter-spacing:.4px}.xover .xt b{color:var(--acc)}
 .xover .xbar{width:60%;height:4px;border-radius:4px;background:var(--hair);overflow:hidden}.xover .xbar i{display:block;height:100%;width:0;background:var(--acc)}
@@ -116,10 +117,11 @@ html,body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSy
 <body>
 <div id="root">
   <div class="vmodes" id="vmodes"><button class="chip on" data-m="">3D</button><button class="chip" data-m="split">Split</button><button class="chip" data-m="vonly">Video</button><button class="xbtn" id="xbtn">⤓ Export</button></div>
+  <div class="body hidden" id="camrow"><div class="chips" id="camsel"></div></div>
   <div class="stage" id="stage">
     <div class="loading" id="loading">Loading body…</div>
     <div class="phase" id="phase"> <span class="fr" id="phasefr"></span></div>
-    <div class="pip" id="pip"><video id="vid" muted playsinline webkit-playsinline preload="auto"></video></div>
+    <div class="pip" id="pip"><video id="vid" muted playsinline webkit-playsinline preload="auto"></video><span class="tag hidden" id="camtag"></span></div>
     <div class="camchips" id="cams"></div>
     <div class="xover hidden" id="xover"><div class="xt" id="xt">Recording video… <b>0%</b></div><div class="xbar"><i id="xfill"></i></div><button id="xcancel">Cancel</button></div>
   </div>
@@ -135,16 +137,7 @@ html,body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSy
         <button data-s="1">1×</button><button data-s="0.25" class="on">¼×</button><button data-s="0.1">⅒×</button>
       </div>
     </div>
-    <div class="readout"><span>FRAME <b id="rf">0</b> / <span id="rfn"></span></span><span>TIME <b id="rt">0.000 s</b></span><span id="rrel"></span></div>
-    <div class="section" style="padding-bottom:0" id="jumpsec">
-      <div class="ebrow"><span class="eyebrow">Jump to</span><span class="enote" id="evnote">event_times · 360 Hz</span></div>
-      <div class="chips" id="evchips"></div>
-    </div>
-    <div class="section">
-      <div class="hairline"></div>
-      <div class="ebrow"><span class="eyebrow">At this frame</span><span class="enote" id="atf"></span></div>
-      <div id="atgrid"></div>
-    </div>
+    <div id="pics"></div>
   </div>
 </div>
 
@@ -156,13 +149,10 @@ html,body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSy
 var CFG = __CFG__;
 function $(id){return document.getElementById(id)}
 function post(o){try{window.ReactNativeWebView.postMessage(JSON.stringify(o))}catch(e){}}
-function fmt(v,d){if(v==null||!isFinite(v))return '—';return v.toFixed(d==null?1:d)}
-function loc(v){return Math.round(v).toLocaleString('en-US')}
 var HIT = CFG.mode==='hitting';
 var ACC = CFG.accent || (HIT?'#fb923c':'#a78bfa');
 var ACCI = parseInt(ACC.slice(1),16);
 document.documentElement.style.setProperty('--acc',ACC);
-var SM = CFG.scalarMetrics || {};
 
 // ── height → RN (WebView sits inside the RN ScrollView) ──
 var lastH=0;
@@ -181,24 +171,11 @@ window.addEventListener('pointercancel',unlock);
 var CAM_LABELS = HIT ? [['side','Side'],['front','Pitcher'],['top','Top'],['catcher','Catcher']]
                      : [['side','Side'],['front','Front'],['top','Top'],['catcher','Catcher']];
 $('cams').innerHTML = CAM_LABELS.map(function(c,i){return '<button class="chip'+(i===0?' on':'')+'" data-c="'+c[0]+'">'+c[1]+'</button>'}).join('');
-function kpi(label,id,note,noteId){return '<div class="kpi"><div class="klabel">'+label+'</div><div class="kval" id="'+id+'">—</div><div class="knote"'+(noteId?' id="'+noteId+'"':'')+'>'+(note||'')+'</div></div>'}
-function row(cells,first){return '<div class="kpirow"'+(first?'':' style="margin-top:14px"')+'>'+cells.join('')+'</div>'}
-function afr(label,id,unit){return '<div class="afr"><span>'+label+'</span><b id="'+id+'">—</b><small>'+unit+'</small></div>'}
-function afgrid(cells){return '<div class="afgrid" id="afgrid" style="margin-top:16px">'+cells.join('')+'</div>'}
-if(!HIT){
-  $('atgrid').innerHTML =
-    row([kpi('Shoulder ER','aER','layback 185°','aERn'),kpi('Lead knee flex','aKN','','aKNn'),kpi('Hip-shldr sep','aHS','','aHSn')],true)+
-    afgrid([afr('Pelvis rot','xPV','°/s'),afr('Trunk rot','xTV','°/s'),afr('Shoulder IR','xSV','°/s'),afr('Trunk fwd tilt','xFT','°'),afr('Trunk side tilt','xLT','°'),afr('Shoulder abd','xAB','°'),afr('Elbow flex','xEF','°'),afr('Horiz abd','xHA','°'),afr('Body speed','xCG','m/s')])+
-    '<p class="note" style="margin-top:14px">Knee flexion is computed live from the C3D joint centres (hip–knee–ankle). Shoulder ER and separation come from the extractor\'s joint-angle curves for this pitch, sampled at the playhead; outside the analysed window they show —.</p>';
-} else {
-  $('atgrid').innerHTML =
-    row([kpi('Bat speed','aER','','aERn'),kpi('Lead knee flex','aKN','','aKNn'),kpi('Hip-shldr sep','aHS','','aHSn')],true)+
-    afgrid([afr('Pelvis rot','xPV','°/s'),afr('Trunk rot','xTV','°/s'),afr('Lead arm |ω|','xLA','°/s'),afr('Rear hand','xHS','m/s'),afr('Trunk fwd tilt','xFT','°'),afr('Trunk side bend','xLT','°'),afr('Rear elbow','xEF','°'),afr('Body speed','xCG','m/s'),afr('Stride','xST','m')])+
-    '<p class="note" style="margin-top:14px">All three are computed live from the C3D with the app\'s extractHittingBiomechanics port: bat speed is the stored swing value (the bat itself isn\'t tracked), separation = torso yaw − pelvis yaw, lead knee = thigh→shank flexion.</p>';
-}
 if(!CFG.videoUrl){$('vmodes').classList.add('hidden');$('pip').classList.add('hidden')}
 reportHeight();
 
+// ════════════════ Picture sections (./motionPics) ════════════════
+__PICS_JS__
 // ════════════════ C3D parser (port of lib/mocap/c3dParser.ts) ════════════════
 function parseParameters(view, paramBlockStart){
   var firstFrame=view.getInt16(6,true), lastFrame=view.getInt16(8,true), headerFrameRate=view.getFloat32(20,true);
@@ -277,7 +254,6 @@ else{
 // ════════════════ Motion (everything that needs the C3D) ════════════════
 function init(C3D){
 var FC=C3D.frameCount, FR=C3D.frameRate, NS=C3D.segmentCount, DT=1/FR;
-$('evnote').textContent='event_times · '+Math.round(FR)+' Hz';
 var SEGI={worldbody:0,head:1,torso:2,l_uarm:3,l_larm:4,l_hand:5,r_uarm:6,r_larm:7,r_hand:8,pelvis:9,l_thigh:10,l_shank:11,l_foot:12,l_toes:13,r_thigh:14,r_shank:15,r_foot:16,r_toes:17};
 var RH = CFG.handedness!=='L';
 var LEAD = RH?'l':'r', THROW = HIT ? LEAD : (RH?'r':'l');
@@ -293,15 +269,7 @@ function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
 function lerp(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
 function len(a){return Math.hypot(a[0],a[1],a[2])}
 function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
-function smooth(a,w){w=w==null?3:w;return a.map(function(_,i){var s=0,n=0;for(var k=-w;k<=w;k++){var j=i+k;if(j>=0&&j<a.length){s+=a[j];n++}}return s/n})}
-function omega(s){var out=[];for(var f=0;f<FC;f++){var f0=Math.max(0,f-1),f1=Math.min(FC-1,f+1),a=M(f0,s),b=M(f1,s),h=(f1-f0)*DT;
-  var A=function(i,j){return b[i]*a[j]+b[3+i]*a[3+j]+b[6+i]*a[6+j]};
-  out.push([(A(2,1)-A(1,2))/(2*h),(A(0,2)-A(2,0))/(2*h),(A(1,0)-A(0,1))/(2*h)])}return out}
 
-// lead knee flexion from C3D joint centres (pitching readout)
-var KNEE=new Array(FC);
-for(var fk=0;fk<FC;fk++){var hp=P(fk,SEGI[LEAD+'_thigh']),kn=P(fk,SEGI[LEAD+'_shank']),an=P(fk,SEGI[LEAD+'_foot']);
-  var ka=sub(hp,kn),kb=sub(an,kn);KNEE[fk]=180-Math.acos(Math.max(-1,Math.min(1,dot(ka,kb)/(len(ka)*len(kb)))))*180/Math.PI}
 
 // whole-body COM (de Leva fractions)
 var DL=[['head',null,0,.0694],['torso','pelvis',.45,.3229],['pelvis',null,0,.1117]];
@@ -355,23 +323,6 @@ var EV=null, ET=null;
 (function(){var ok=EVK.every(function(k){return typeof ETIN[k]==='number'&&isFinite(ETIN[k])});
   if(ok){EV={};ET={};EVK.forEach(function(k){EV[k]=clampF(Math.round(ETIN[k]*FR));ET[k]=ETIN[k]})}
   else if(HB){EV={};ET={};EVK.forEach(function(k){EV[k]=HB.events[k];ET[k]=HB.events[k]/FR})}})();
-
-// ── curves (extractor normalized_curves, 301-pt two-phase grid: PKH@50, FP@150, BR@250) ──
-var CURVES=CFG.curves||{};
-function idxOfT(t){return t<ET.fp?50+(t-ET.pkh)/(ET.fp-ET.pkh)*100:150+(t-ET.fp)/(ET.br-ET.fp)*100}
-function curveAt(key,t){if(!ET||HIT)return null;var a=CURVES[key];if(!a||!a.length)return null;var x=idxOfT(t);if(!isFinite(x)||x<0||x>a.length-1)return null;var i=Math.floor(x),j=Math.min(i+1,a.length-1);
-  if(a[i]==null||a[j]==null)return null;return a[i]+(a[j]-a[i])*(x-i)}
-
-// hitting live series
-var LIVE=null;
-if(HIT){
-  var W1=EV?Math.min(FC-1,EV.peakRot+60):FC-1, WL=EV?EV.load:0;
-  var LEADW=smooth(omega(SEGI[LEAD+'_uarm']).map(function(v){return len(v)*180/Math.PI}),2);
-  var sgn=function(a){var m=0,s=1;for(var f=WL;f<=W1;f++)if(Math.abs(a[f])>m){m=Math.abs(a[f]);s=a[f]<0?-1:1}return a.map(function(v){return v*s})};
-  var PVo=sgn(HB.pelvisRotVelo),TVo=sgn(HB.torsoRotVelo);
-  var ST=HB.leadKneeFlex.map(function(){return HB.strideLengthM});
-  LIVE=[['xPV',PVo,0],['xTV',TVo,0],['xLA',LEADW,0],['xHS',HB.handSpeed,1],['xFT',HB.torsoForwardTilt,0],['xLT',HB.torsoLateralTilt,0],['xEF',HB.rearElbowFlex,0],['xCG',HB.cogVelocity,2],['xST',ST,2]];
-}
 
 // ════════════════ Three.js stage ════════════════
 var RENDERABLE=['head','torso','pelvis','l_uarm','l_larm','l_hand','r_uarm','r_larm','r_hand','l_thigh','l_shank','l_foot','r_thigh','r_shank','r_foot'];
@@ -488,13 +439,23 @@ var frame=0,PLAYING=true,SPEED=.25,last=performance.now();
 if(CFG.videoUrl){
   // WKWebView doesn't buffer frames until play() is called, so loadeddata may never fire on its own:
   // treat metadata as ready and let play()/seek pull the data.
-  var onReady=function(){if(VREADY)return;VREADY=true;vid.playbackRate=SPEED;if(PLAYING&&ACTIVE)vid.play().catch(function(){});else seekVideo()};
+  var onReady=function(){if(VREADY)return;VREADY=true;vid.playbackRate=SPEED;if(frame>1)seekVideo();if(PLAYING&&ACTIVE)vid.play().catch(function(){});else seekVideo()};
   vid.addEventListener('loadedmetadata',onReady);vid.addEventListener('loadeddata',onReady);
   vid.src=CFG.videoUrl;
 }
+// camera angles: every camera filmed the same frames, so swapping the source keeps the playhead
+var VURL=CFG.videoUrl, CAMSV=CFG.videoUrl?(CFG.cameras||[]):[];
+if(CAMSV.length>1){
+  var camOn=0;CAMSV.forEach(function(c,i){if(c.index===CFG.defaultCamera)camOn=i});
+  $('camsel').innerHTML=CAMSV.map(function(c,i){return '<button class="chip'+(i===camOn?' on':'')+'" data-i="'+i+'">Cam '+c.index+'</button>'}).join('');
+  $('camtag').textContent='CAM '+CAMSV[camOn].index;$('camtag').classList.remove('hidden');
+  $('camsel').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.classList.contains('on'))return;var c=CAMSV[+b.dataset.i];if(!c)return;
+    [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)});$('camtag').textContent='CAM '+c.index;
+    VURL=c.url;VREADY=false;vid.src=c.url;vid.load()});
+}
 $('pip').addEventListener('click',function(){if(!stage.classList.contains('split')&&!stage.classList.contains('vonly'))$('pip').classList.toggle('big')});
 $('pip').addEventListener('transitionend',resize); // pip animates width/height; re-measure once it settles (split height = 2 × pip)
-$('vmodes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.id==='xbtn')return;[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b)});stage.classList.remove('split','vonly');$('pip').classList.remove('big');if(b.dataset.m)stage.classList.add(b.dataset.m);requestAnimationFrame(resize)});
+$('vmodes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.id==='xbtn')return;[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b)});stage.classList.remove('split','vonly');$('pip').classList.remove('big');if(b.dataset.m)stage.classList.add(b.dataset.m);$('camrow').classList.toggle('hidden',!b.dataset.m||CAMSV.length<2);requestAnimationFrame(resize)});
 function setPlaying(p){PLAYING=p;$('playb').textContent=p?'❚❚':'▶';if(VREADY){if(p&&ACTIVE){vid.playbackRate=SPEED;vid.play().catch(function(){})}else{vid.pause();if(!p)seekVideo()}}}
 function seekVideo(){if(VREADY&&isFinite(vid.duration))vid.currentTime=Math.max(0,Math.min(vid.duration-1e-3,(Math.round(frame)+.5)/FR))}
 $('playb').onclick=function(){setPlaying(!PLAYING)};
@@ -502,18 +463,14 @@ $('stepb').onclick=function(){setPlaying(false);frame=Math.max(0,Math.round(fram
 $('stepf').onclick=function(){setPlaying(false);frame=Math.min(FC-1,Math.round(frame)+1);seekVideo()};
 $('speeds').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;SPEED=+b.dataset.s;vid.playbackRate=SPEED;[].forEach.call($('speeds').children,function(x){x.classList.toggle('on',x===b)})});
 
-// scrubber + event ticks + jump chips
-$('rfn').textContent=FC-1;
+// scrubber + event ticks
 var EVL=HIT?[['LOAD','load'],['FP','fp'],['FM','fm'],['PEAK ROT','peakRot']]:[['PKH','pkh'],['FP','fp'],['MER','mer'],['BR','br']];
-var EVNAME=HIT?{load:'Load',fp:'Foot plant',fm:'First move',peakRot:'Peak rotation'}:{pkh:'Peak knee',fp:'Foot plant',mer:'Max ER',br:'Release'};
 if(EV){
   $('ticks').innerHTML=EVL.map(function(e){var x=EV[e[1]]/(FC-1)*100;var tr=HIT
       ?(e[0]==='FP'?'transform:translateX(calc(-100% - 2px))':e[0]==='FM'?'transform:translateX(2px)':e[0]==='PEAK ROT'?'transform:translateX(-50%);top:33px':'')
       :(e[0]==='FP'?'transform:translateX(calc(-100% - 2px))':e[0]==='MER'?'transform:translateX(2px)':e[0]==='BR'?'transform:translateX(2px);top:33px':'');
     return '<div class="tick" style="left:'+x+'%"></div><div class="tl" style="left:'+x+'%;'+tr+'">'+e[0]+'</div>'}).join('');
-  $('evchips').innerHTML=EVL.map(function(e){return '<button class="chip" data-e="'+e[1]+'">'+EVNAME[e[1]]+' · '+ET[e[1]].toFixed(3)+'s</button>'}).join('');
-  $('evchips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;jumpTo(b.dataset.e)});
-} else { $('jumpsec').classList.add('hidden') }
+}
 function jumpTo(k){if(!EV)return;var kk=null;EVK.forEach(function(x){if(x.toLowerCase()===String(k).toLowerCase())kk=x});
   if(!kk){var alias={release:'br',ball_release:'br',footplant:'fp',foot_plant:'fp',max_er:'mer',peak_knee:'pkh',peak_rot:'peakRot',peakrot:'peakRot',first_move:'fm'};kk=alias[String(k).toLowerCase()]||null}
   if(kk==null||EV[kk]==null)return;setPlaying(false);frame=EV[kk];seekVideo()}
@@ -524,34 +481,10 @@ function jumpTo(k){if(!EV)return;var kk=null;EVK.forEach(function(x){if(x.toLowe
 function phaseOf(f){if(!EV)return '';return HIT
   ?(f<EV.load?'SET-UP':f<EV.fp?'STRIDE':f<EV.fm?'LANDING':f<EV.peakRot?'ROTATION':'SWING / FINISH')
   :(f<EV.pkh?'WINDUP':f<EV.fp?'STRIDE':f<EV.mer?'ARM COCKING':f<EV.br?'ACCELERATION':'FOLLOW-THROUGH')}
-function deg(v){return v==null||!isFinite(v)?'—':v.toFixed(0)+'<span class="kunit"> °</span>'}
 var lastUI=-1;
 function updateUI(){var f=Math.round(frame);if(f===lastUI)return;lastUI=f;var t=f/FR;
   var pct=FC>1?f/(FC-1)*100:0;$('fill').style.width=pct+'%';$('knob').style.left=pct+'%';
-  $('rf').textContent=f;$('rt').textContent=t.toFixed(3)+' s';
-  var refT=ET?(HIT?ET.peakRot:ET.br):null;
-  if(refT!=null){var ms=Math.round((t-refT)*1000);$('rrel').innerHTML=(HIT?'PEAK':'BR')+' <b>'+(ms>0?'+':ms<0?'−':'')+Math.abs(ms)+' ms</b>'}else $('rrel').innerHTML='';
   var ph=phaseOf(f);$('phase').firstChild.nodeValue=ph;$('phasefr').textContent='f '+f+' · '+t.toFixed(3)+'s';
-  $('atf').textContent=ph.toLowerCase();
-  if(!HIT){
-    var er=curveAt('shoulderER',t),hs=curveAt('hipShoulderSep',t),kn=KNEE[f];
-    $('aER').innerHTML=deg(er);$('aER').style.color=er==null?'#4b5563':ACC;
-    $('aKN').innerHTML=deg(kn);
-    $('aKNn').textContent=EV?'FP '+KNEE[EV.fp].toFixed(0)+'° · BR '+KNEE[EV.br].toFixed(0)+'°':'';
-    $('aHS').innerHTML=deg(hs);$('aHS').style.color=hs==null?'#4b5563':'#fff';
-    $('aHSn').textContent='at FP '+fmt(SM.hipShoulderSep,1)+'°';
-    [['xPV','pelvisRotVelo',0],['xTV','trunkRotVelo',0],['xSV','shoulderRotVelo',0],['xFT','trunkForwardTilt',0],['xLT','trunkLateralTilt',0],['xAB','shoulderAbduction',0],['xEF','elbowFlex',0],['xHA','shoulderHorizAbd',0],['xCG','cogVelocity',2]].forEach(function(q){var v=curveAt(q[1],t),el=$(q[0]);el.textContent=v==null?'—':(q[2]?v.toFixed(q[2]):loc(v));el.style.color=v==null?'#4b5563':'#fff'});
-    $('aERn').textContent='layback '+fmt(SM.layback,0)+'°';
-  } else {
-    var hs2=HB.hipShoulderSep[f],kn2=HB.leadKneeFlex[f];
-    $('aER').innerHTML=fmt(CFG.batSpeed,1)+(CFG.batSpeed!=null?'<span class="kunit"> mph</span>':'');$('aER').style.color=CFG.batSpeed!=null?ACC:'#4b5563';
-    $('aERn').textContent='peak · this swing';
-    $('aKN').innerHTML=deg(kn2);
-    $('aKNn').textContent=EV?'FP '+HB.leadKneeFlex[EV.fp].toFixed(0)+'° · peak '+HB.leadKneeFlex[EV.peakRot].toFixed(0)+'°':'';
-    $('aHS').innerHTML=deg(hs2);$('aHS').style.color='#fff';
-    $('aHSn').textContent='at FP '+(EV?fmt(HB.hipShoulderSep[EV.fp],1):'—')+'°';
-    LIVE.forEach(function(q){var v=q[1][f],el=$(q[0]);el.textContent=v==null||!isFinite(v)?'—':(q[2]?v.toFixed(q[2]):loc(v));el.style.color='#fff'});
-  }
 }
 function resize(){var sp=stage.classList.contains('split'),off=sp?$('pip').offsetHeight:0;stage.style.height=sp?(off*2)+'px':'';renderer.domElement.style.marginTop=off+'px';var w=stage.clientWidth,h=stage.clientHeight-off;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);reportHeight()}
 window.addEventListener('resize',resize);
@@ -584,7 +517,7 @@ function exportStart(){
     ev.currentTime=0;ev.playbackRate=SPEED;
     ev.play().then(function(){if(!XP)return;XP.started=true;rec.start(500)}).catch(function(){exportFail('Couldn’t play the video for export.')});
   });
-  ev.src=CFG.videoUrl;
+  ev.src=VURL;
 }
 function exportStep(){
   var x=XP;if(!x||!x.started)return;var ev=x.ev,ctx=x.ctx;
@@ -635,7 +568,7 @@ function tick(now){requestAnimationFrame(tick);var dt=Math.min(.1,(now-last)/100
   if(XP){exportStep();return}
   if(!ACTIVE)return;
   if(PLAYING){
-    if(VREADY&&!vid.paused){frame=vid.currentTime*FR; if(vid.ended||frame>=FC-1){vid.currentTime=0;frame=0;vid.play().catch(function(){})}}
+    if(VREADY&&(!vid.paused||vid.ended)){frame=vid.currentTime*FR; if(vid.ended||frame>=FC-1){vid.currentTime=0;frame=0;vid.play().catch(function(){})}}
     else if(!VREADY||!CFG.videoUrl){frame+=dt*FR*SPEED;if(frame>FC-1)frame=0}
   }
   applyFrame(frame);
