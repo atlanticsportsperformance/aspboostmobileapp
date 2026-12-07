@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import type { StrictRowData } from '../../../lib/mocap/percentiles';
 import { Kpi, KpiRow, Section, STEEL, fmt } from '../../hitting/steel';
 import type { SwingContactResponse } from '../../../lib/mocap/api';
+import { canDraw, MetricCurve, valueAt } from './MetricCurve';
 import { MetricSheet } from './MetricSheet';
 import { RadarHero, RadarKey } from './RadarHero';
-import { cap, fmtN, LEGEND, SHORT, velocityOpportunities, zN, zoneOf, type ReportDetail } from './model';
+import { cap, fmtN, LEGEND, mean, SHORT, velocityOpportunities, zN, ZONES, zoneOf, type ReportDetail, type Tier } from './model';
 import { useReportModel } from './useMocapScores';
 
 export function ReportTab({
@@ -21,11 +22,14 @@ export function ReportTab({
 }) {
   const { model, cohort } = useReportModel(detail);
   const [gsel, setGsel] = useState(-1);
+  const [tsel, setTsel] = useState<Tier['key'] | null>(null);
   const [open, setOpen] = useState<{ r: StrictRowData; gi: number } | null>(null);
   const hitting = model.sport === 'hitting';
   const opps = useMemo(() => (hitting ? [] : velocityOpportunities(model.values)), [model.values, hitting]);
   const oppTotal = opps.reduce((s, o) => s + o.mph, 0);
   const CZ = model.tier;
+  const scored = useMemo(() => model.rows.flat().filter((r) => r.score != null), [model.rows]);
+  const above = scored.filter((r) => r.score! >= 50).length;
 
   return (
     <View>
@@ -111,8 +115,43 @@ export function ReportTab({
       {hitting && contact?.swing && <BatBall detail={detail} contact={contact} accent={accent} onOpenTake={onOpenTake} />}
 
       {/* ── Metrics ── */}
-      <Section title="METRICS" right="tap for detail">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+      <Section title="METRICS" right={scored.length ? cohort.label : 'tap for detail'}>
+        {scored.length > 0 && (
+          <>
+            <View style={s.sum}>
+              <View>
+                <Text style={s.sumBig}>{above}<Text style={s.sumOf}> / {scored.length}</Text></Text>
+                <Text style={[s.klabel, { marginTop: 4 }]}>PROFICIENT OR ELITE</Text>
+              </View>
+              <Text style={s.sumP}>{`${above} of ${scored.length} metrics score 50 or higher against the cohort. Tap a tier to filter.`}</Text>
+            </View>
+            <View style={s.stack}>
+              {TIER_ORDER.map((t) => {
+                const n = scored.filter((r) => zoneOf(r.score!).key === t.key).length;
+                if (!n) return null;
+                const on = tsel === t.key;
+                return (
+                  <Pressable
+                    key={t.key}
+                    onPress={() => setTsel(on ? null : t.key)}
+                    style={[s.stackSeg, { flex: n, backgroundColor: t.color, opacity: tsel && !on ? 0.22 : 1 }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${cap(t.label)} ${n}`}
+                  >
+                    <Text style={s.stackN}>{n}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={s.stackL}>
+              {TIER_ORDER.map((t) => (
+                <View key={t.key} style={s.li}><View style={[s.ldot, { backgroundColor: t.color, width: 7, height: 7 }]} /><Text style={s.stackLt}>{cap(t.label)}</Text></View>
+              ))}
+            </View>
+          </>
+        )}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={scored.length ? { marginTop: 16 } : undefined}>
           {['All', ...model.groups.map((g) => g.title)].map((t, i) => {
             const on = i - 1 === gsel;
             return (
@@ -122,19 +161,39 @@ export function ReportTab({
             );
           })}
         </ScrollView>
-        <View style={{ marginTop: 12 }}>
+        <View style={{ marginTop: 4 }}>
           {model.rows.map((d, gi) => {
             if (gsel >= 0 && gi !== gsel) return null;
+            const rows = tsel ? d.filter((r) => r.score != null && zoneOf(r.score).key === tsel) : d;
+            if (!rows.length) return null;
+            const gs = mean(d.map((r) => r.score));
             return (
               <View key={model.groups[gi].title}>
-                {gsel < 0 && <Text style={[s.klabel, { marginTop: gi ? 18 : 4, marginBottom: 4 }]}>{model.groups[gi].title.toUpperCase()}</Text>}
-                {d.map((r) => (
-                  <MetricRow key={`${gsel}-${r.key}`} r={r} hitting={hitting} onPress={() => setOpen({ r, gi })} />
+                <View style={s.gh}>
+                  <Text style={s.klabel}>{model.groups[gi].title.toUpperCase()}</Text>
+                  {gs != null && (
+                    <View style={s.ghR}>
+                      {d.map((r) => (r.score == null ? null : <View key={r.key} style={[s.ghDot, { backgroundColor: zoneOf(r.score).color }]} />))}
+                      <Text style={[s.ghN, { color: zoneOf(gs).color }]}>{Math.round(gs)}</Text>
+                    </View>
+                  )}
+                </View>
+                {rows.map((r, ri) => (
+                  <MetricRow key={r.key} r={r} first={ri === 0} onPress={() => setOpen({ r, gi })} />
                 ))}
               </View>
             );
           })}
+          {tsel != null && !model.rows.some((d, gi) => (gsel < 0 || gi === gsel) && d.some((r) => r.score != null && zoneOf(r.score).key === tsel)) && (
+            <Text style={[s.note, { marginTop: 18 }]}>No metrics in this tier for this group.</Text>
+          )}
         </View>
+        {scored.length > 0 && (
+          <View style={s.key}>
+            <Text style={s.keyT}>Filled area: {hitting ? 'swings' : 'pitches'} this one is ahead of, or the cohort's middle 50%.</Text>
+            <Text style={s.keyT}>Dashed line: cohort median or the middle 50%. Strip: tiers on this metric's scale.</Text>
+          </View>
+        )}
       </Section>
 
       <MetricSheet
@@ -159,7 +218,6 @@ function BatBall({ detail, contact, accent, onOpenTake }: {
   const evs = all.map((x) => x.exitMph).filter((v): v is number => v != null);
   const maxEv = evs.length ? Math.max(...evs) : null;
   const avgEv = evs.length ? evs.reduce((a, b) => a + b, 0) / evs.length : null;
-  const lo = evs.length ? Math.min(...evs) - 6 : 0;
   const scored = all.filter((x) => x.squaredUpPct != null);
   const pct = (n: number, d: number) => (d ? fmt((n / d) * 100, 0) : '—');
   return (
@@ -187,36 +245,6 @@ function BatBall({ detail, contact, accent, onOpenTake }: {
         </Section>
       )}
 
-      {all.length > 1 && (
-        <Section title="EVERY SWING" right={onOpenTake ? 'exit velo · tap to open' : 'exit velo'}>
-          {all.map((x, i) => (
-            <Pressable
-              key={x.pitchId}
-              style={[s.opp, i === 0 && { borderTopWidth: 0 }]}
-              onPress={() => { if (x.pitchId !== k.pitchId) onOpenTake?.(x.pitchId); }}
-            >
-              <View style={s.oppT}>
-                <Text style={[s.oppNm, x.pitchId === k.pitchId && { color: accent }]}>
-                  {x.exitMph != null && x.exitMph === maxEv ? '★ ' : ''}Swing #{x.pitchNumber ?? i + 1}
-                </Text>
-                <Text style={[s.oppMph, { color: x.exitMph == null ? STEEL.past : accent }]}>{fmt(x.exitMph, 1)}</Text>
-              </View>
-              <Text style={s.oppD}>
-                {[
-                  `${fmt(x.batPeakMph, 1)} mph bat`,
-                  x.launchDeg != null ? `${fmt(x.launchDeg, 0)}° launch` : null,
-                  x.squaredUpPct != null ? (x.squaredUpPct >= 80 ? 'squared up' : 'not squared') : null,
-                ].filter(Boolean).join(' · ')}
-              </Text>
-              <View style={s.oppBar}>
-                {x.exitMph != null && maxEv != null && (
-                  <View style={{ width: `${Math.max(4, ((x.exitMph - lo) / Math.max(1, maxEv - lo)) * 100)}%`, height: '100%', backgroundColor: accent, borderRadius: 2 }} />
-                )}
-              </View>
-            </Pressable>
-          ))}
-        </Section>
-      )}
     </>
   );
 }
@@ -258,62 +286,42 @@ function RingTile({ title, value, onPress }: { title: string; value: number | nu
   );
 }
 
-function MetricRow({ r, hitting, onPress }: { r: StrictRowData; hitting: boolean; onPress: () => void }) {
-  const z = r.score == null ? null : zoneOf(r.score);
+const TIER_ORDER = [ZONES.elite, ZONES.proficient, ZONES.developing, ZONES.foundation];
+
+/** One line of plain fact about where the value sits in the cohort. */
+function standing(r: StrictRowData): string {
+  if (r.scoring !== 'goldilocks') return `ahead of ${Math.round(r.pct!)}%`;
+  const T = r.percentiles!;
+  const lo = Math.min(valueAt(25, T), valueAt(75, T)), hi = Math.max(valueAt(25, T), valueAt(75, T));
+  if (r.raw! < lo) return `${fmtN(lo - r.raw!)} ${r.unit} below middle 50%`;
+  if (r.raw! > hi) return `${fmtN(r.raw! - hi)} ${r.unit} above middle 50%`;
+  return 'inside middle 50%';
+}
+
+function MetricRow({ r, first, onPress }: { r: StrictRowData; first: boolean; onPress: () => void }) {
+  const draw = canDraw(r);
+  const z = draw ? zoneOf(r.score!) : null;
   return (
-    <Pressable onPress={onPress} style={s.mrow} accessibilityRole="button">
+    <Pressable onPress={onPress} style={[s.mrow, first && { borderTopWidth: 0 }]} accessibilityRole="button">
       <View style={s.mrowT}>
         <View style={{ minWidth: 0, flex: 1 }}>
           <Text style={s.mNm}>{r.axisLabel}</Text>
-          <Text style={s.mTm}>{`${r.timing || ''} · ${hitting || r.scoring === 'higher' ? 'higher is better' : 'optimal near P50'}`}</Text>
+          <Text style={s.mTm}>{r.timing || ''}</Text>
         </View>
-        <Text style={s.mV}>
-          {r.raw == null ? '—' : fmtN(r.raw)}
-          {r.raw != null ? <Text style={s.mVs}> {r.unit}</Text> : null}
-        </Text>
-      </View>
-      <View style={s.mB}>
-        <PTrack pct={r.pct} color={z?.color ?? null} />
-        <View style={s.pc}>
-          {r.pct == null ? (
-            <Text style={[s.pcT, { color: '#4b5563' }]}>—</Text>
-          ) : (
-            <>
-              <Text style={[s.pcT, { color: z!.color }]}>P{Math.round(r.pct)}</Text>
-              <Text style={[s.pcT, { color: '#6b7280', fontSize: 10 }]}>score {Math.round(r.score!)}</Text>
-            </>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={[s.mV, z && { color: z.color }]}>
+            {r.raw == null ? '—' : fmtN(r.raw)}
+            {r.raw != null ? <Text style={s.mVs}> {r.unit}</Text> : null}
+          </Text>
+          {z && (
+            <Text style={s.mSay} numberOfLines={1}>
+              <Text style={{ color: z.color, fontWeight: '800' }}>{cap(z.label)}</Text>{` · ${standing(r)}`}
+            </Text>
           )}
         </View>
       </View>
+      {draw && <MetricCurve r={r} id={`mc-${r.key}`} />}
     </Pressable>
-  );
-}
-
-/** Percentile track: 4 muted tier segments, P50 tick, athlete dot in tier colour with glow. */
-function PTrack({ pct, color }: { pct: number | null; color: string | null }) {
-  const [w, setW] = useState(0);
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    a.setValue(0);
-    Animated.timing(a, { toValue: 1, duration: 600, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
-  }, [pct, w]);
-  if (pct == null || !color) return <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: '#141b24' }} />;
-  const p = Math.max(1, Math.min(99, pct)) / 100;
-  return (
-    <View style={s.ptrack} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {[0, 1, 2, 3].map((i) => (
-        <View key={i} style={[s.seg, { left: `${i * 25}%` }]} />
-      ))}
-      <View style={s.p50} />
-      {w > 0 && (
-        <Animated.View
-          style={[
-            s.dot,
-            { backgroundColor: color, shadowColor: color, opacity: a, transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [-6, w * p - 6] }) }] },
-          ]}
-        />
-      )}
-    </View>
   );
 }
 
@@ -347,20 +355,26 @@ const s = StyleSheet.create({
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule },
   chipOn: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
   chipText: { color: STEEL.sub, fontSize: 12.5, fontWeight: '700' },
-  mrow: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: STEEL.rule },
-  mrowT: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
-  mNm: { fontSize: 14, fontWeight: '700', color: '#fff' },
-  mTm: { fontSize: 10.5, color: STEEL.mute, fontWeight: '600', marginTop: 2 },
-  mV: { color: '#fff', fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  mVs: { fontSize: 11, color: STEEL.mute, fontWeight: '700' },
-  mB: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 9 },
-  pc: { width: 64, alignItems: 'flex-end' },
-  pcT: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3, lineHeight: 13, fontVariant: ['tabular-nums'] },
-  ptrack: { flex: 1, height: 8 },
-  seg: { position: 'absolute', top: 2, height: 4, width: '25%', backgroundColor: '#1b2430', borderRadius: 2, borderRightWidth: 3, borderRightColor: '#000' },
-  p50: { position: 'absolute', left: '50%', top: -3, width: 1.5, height: 14, backgroundColor: 'rgba(255,255,255,0.45)' },
-  dot: {
-    position: 'absolute', left: 0, top: -2, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#000',
-    shadowOpacity: 0.9, shadowRadius: 5, shadowOffset: { width: 0, height: 0 }, elevation: 4,
-  },
+  sum: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
+  sumBig: { color: '#fff', fontSize: 40, lineHeight: 42, fontWeight: '800', letterSpacing: -1.6, fontVariant: ['tabular-nums'] },
+  sumOf: { fontSize: 18, color: STEEL.mute, letterSpacing: 0 },
+  sumP: { flex: 1, color: STEEL.day, fontSize: 13, lineHeight: 19 },
+  stack: { flexDirection: 'row', gap: 3, marginTop: 14, height: 32 },
+  stackSeg: { minWidth: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  stackN: { color: '#000', fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  stackL: { flexDirection: 'row', gap: 12, marginTop: 8, flexWrap: 'wrap' },
+  stackLt: { fontSize: 10, fontWeight: '700', color: STEEL.mute },
+  gh: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 2 },
+  ghR: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  ghDot: { width: 6, height: 6, borderRadius: 3 },
+  ghN: { fontSize: 11, fontWeight: '800', marginLeft: 5, fontVariant: ['tabular-nums'] },
+  mrow: { paddingTop: 14, paddingBottom: 12, borderTopWidth: 1, borderTopColor: STEEL.rule },
+  mrowT: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+  mNm: { fontSize: 14.5, fontWeight: '700', color: '#fff' },
+  mTm: { fontSize: 10.5, color: STEEL.mute, fontWeight: '600', marginTop: 3 },
+  mV: { color: '#fff', fontSize: 19, lineHeight: 21, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  mVs: { fontSize: 11, color: STEEL.mute, fontWeight: '700', letterSpacing: 0 },
+  mSay: { fontSize: 10.5, fontWeight: '600', color: STEEL.mute, marginTop: 4 },
+  key: { marginTop: 14, gap: 3 },
+  keyT: { fontSize: 10.5, color: STEEL.mute, lineHeight: 15 },
 });

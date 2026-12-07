@@ -159,31 +159,42 @@ var lastH=0;
 function reportHeight(){var h=Math.ceil($('root').getBoundingClientRect().bottom+(window.scrollY||0))+2;if(Math.abs(h-lastH)>1){lastH=h;post({type:'height',h:h})}}
 if(window.ResizeObserver)new ResizeObserver(reportHeight).observe($('root'));
 window.addEventListener('load',reportHeight);
-// ── scroll lock while a finger is on the stage / scrubber ──
-function lock(){post({type:'lock'})}
-function unlock(){post({type:'unlock'})}
+// ── scroll lock while a finger is spinning the 3D / on the scrubber ──
+// Every lock is released when the last finger lifts or the touch is cancelled, whatever
+// element it ends on; RN also releases on its own (MotionStage), so it can never stick.
+var LOCKED=false;
+function lock(){if(!LOCKED){LOCKED=true;post({type:'lock'})}}
+function unlock(){if(LOCKED){LOCKED=false;post({type:'unlock'})}}
 // One finger moving up/down scrolls the page; sideways (or two fingers) spins the 3D.
-// Without this every swipe that starts on a 3D area tips the camera instead of scrolling.
-function orbitGate(el,ctl){
-  var sx=0,sy=0,mode=0;
+// A one-finger touch never reaches OrbitControls (it would cancel the page scroll on
+// touchstart); the spin is applied here once the drag is clearly sideways.
+function orbitGate(el,ctl,onSpin){
+  var sx=0,sy=0,px=0,py=0,mode=0,sph=new THREE.Spherical(),off=new THREE.Vector3();
   function end(){mode=0;ctl.enabled=true}
-  // capture runs before OrbitControls' own listener: a second finger must find it enabled to start a pinch
-  el.addEventListener('touchstart',function(e){ctl.enabled=true;if(e.touches.length>1&&mode!==1){mode=1;lock()}},{capture:true,passive:true});
   el.addEventListener('touchstart',function(e){
-    if(e.touches.length>1)return;
-    sx=e.touches[0].clientX;sy=e.touches[0].clientY;mode=0;ctl.enabled=false},{passive:true});
+    if(e.touches.length>1){ctl.enabled=true;mode=3;lock();if(onSpin)onSpin();return}
+    ctl.enabled=false;mode=0;sx=px=e.touches[0].clientX;sy=py=e.touches[0].clientY},{capture:true,passive:true});
   el.addEventListener('touchmove',function(e){
-    if(mode||e.touches.length!==1)return;
-    var dx=Math.abs(e.touches[0].clientX-sx),dy=Math.abs(e.touches[0].clientY-sy);
-    if(dx<6&&dy<6)return;
-    if(dx>=dy){mode=1;ctl.enabled=true;lock()}else mode=2},{capture:true,passive:true});
+    if(mode===2||mode===3||e.touches.length!==1)return;
+    var x=e.touches[0].clientX,y=e.touches[0].clientY;
+    if(!mode){var dx=Math.abs(x-sx),dy=Math.abs(y-sy);if(dx<6&&dy<6)return;
+      if(dx<dy){mode=2;return}
+      mode=1;px=x;py=y;lock();if(onSpin)onSpin()}
+    if(e.cancelable)e.preventDefault();
+    var h=el.clientHeight||300,cam=ctl.object;
+    off.copy(cam.position).sub(ctl.target);sph.setFromVector3(off);
+    sph.theta-=2*Math.PI*(x-px)/h;sph.phi=Math.max(Math.max(ctl.minPolarAngle,.01),Math.min(Math.min(ctl.maxPolarAngle,Math.PI-.01),sph.phi-2*Math.PI*(y-py)/h));
+    px=x;py=y;off.setFromSpherical(sph);cam.position.copy(ctl.target).add(off);cam.lookAt(ctl.target);ctl.update();ctl.dispatchEvent({type:'change'})},{capture:true,passive:false});
   el.addEventListener('touchend',function(e){if(!e.touches.length)end()},{capture:true,passive:true});
   el.addEventListener('touchcancel',end,{capture:true,passive:true});
-  el.addEventListener('mousedown',lock);
 }
 $('scrub').addEventListener('pointerdown',lock);
 window.addEventListener('pointerup',unlock);
 window.addEventListener('pointercancel',unlock);
+window.addEventListener('touchend',function(e){if(!e.touches.length)unlock()},true);
+window.addEventListener('touchcancel',unlock,true);
+window.addEventListener('blur',unlock);
+document.addEventListener('visibilitychange',function(){if(document.hidden)unlock()});
 
 // ── static markup that differs between pitching and hitting ──
 var CAM_LABELS = HIT ? [['side','Side'],['front','Pitcher'],['top','Top'],['catcher','Catcher']]
@@ -247,7 +258,7 @@ function parseC3D(buffer){
     rotations[ri+3]=view.getFloat32(b+16,true);rotations[ri+4]=view.getFloat32(b+20,true);rotations[ri+5]=view.getFloat32(b+24,true);
     rotations[ri+6]=view.getFloat32(b+32,true);rotations[ri+7]=view.getFloat32(b+36,true);rotations[ri+8]=view.getFloat32(b+40,true);
   }
-  return {frameCount:frameCount,frameRate:params.frameRate,segmentCount:segmentCount,positions:positions,rotations:rotations};
+  return {frameCount:frameCount,frameRate:params.frameRate,segmentCount:segmentCount,positions:positions,rotations:rotations,labels:params.labels};
 }
 function b64ToBuf(s){var bin=atob(s.replace(/\s+/g,'')),n=bin.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);return u.buffer}
 
@@ -367,7 +378,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 stage.insertBefore(renderer.domElement,stage.firstChild);
 var controls=new THREE.OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true; controls.dampingFactor=.08; controls.minDistance=.5; controls.maxDistance=15; controls.enablePan=false;
-orbitGate(stage,controls);
+orbitGate(stage,controls,function(){tweenTo=null});
 
 scene.add(new THREE.AmbientLight(0xffffff,.45));
 scene.add(new THREE.HemisphereLight(0xb0d0ff,0x1a1a1a,.4));
@@ -413,6 +424,55 @@ var NR=RENDERABLE.length, TP=new Float32Array(FC*NR*3), TQ=new Float32Array(FC*N
     m.makeBasis(a.set(r[ri],r[ri+2],-r[ri+1]),b.set(r[ri+6],r[ri+8],-r[ri+7]),c.set(-r[ri+3],-r[ri+5],r[ri+4]));
     q.setFromRotationMatrix(m);TQ[o*4]=q.x;TQ[o*4+1]=q.y;TQ[o*4+2]=q.z;TQ[o*4+3]=q.w}})();
 
+// Hitting: the bat Theia tracked (segment "bat": origin = knob, +Z = toward the barrel), 33 in.
+// Frames Theia missed (usually the first few) carry the bat in the hand that held it.
+var BATM=null,BATK=null,BATA=null;
+if(HIT)(function(){
+  var bi=-1;(C3D.labels||[]).forEach(function(l,i){if(String(l).replace(/_4X4/i,'').toLowerCase()==='bat')bi=i});
+  if(bi<0||bi>=NS)return;
+  var r=C3D.rotations,ps=C3D.positions,K=new Float32Array(FC*3),A=new Float32Array(FC*3),ok=new Uint8Array(FC),seen=0,f;
+  for(f=0;f<FC;f++){var pi=(f*NS+bi)*3,ri=(f*NS+bi)*9,x=ps[pi],y=ps[pi+1],z=ps[pi+2],ax=r[ri+6],ay=r[ri+7],az=r[ri+8],n=Math.hypot(ax,ay,az);
+    if(!isFinite(x+y+z)||Math.abs(x)+Math.abs(y)+Math.abs(z)===0||!isFinite(n)||n<1e-6)continue;
+    K[f*3]=x;K[f*3+1]=y;K[f*3+2]=z;A[f*3]=ax/n;A[f*3+1]=ay/n;A[f*3+2]=az/n;ok[f]=1;seen++}
+  if(seen<10)return;
+  var near=new Int32Array(FC).fill(-1),last=-1;
+  for(f=0;f<FC;f++){if(ok[f])last=f;near[f]=last}
+  last=-1;for(f=FC-1;f>=0;f--){if(ok[f])last=f;if(last>=0&&(near[f]<0||last-f<f-near[f]))near[f]=last}
+  function R(f,s){var i=(f*NS+s)*9;return r.subarray(i,i+9)}
+  function mul(m,v){return [m[0]*v[0]+m[3]*v[1]+m[6]*v[2],m[1]*v[0]+m[4]*v[1]+m[7]*v[2],m[2]*v[0]+m[5]*v[1]+m[8]*v[2]]}
+  function mulT(m,v){return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2]]}
+  function good(m){return isFinite(m[0])&&Math.abs(m[0])+Math.abs(m[4])+Math.abs(m[8])>0}
+  var hands=[SEGI.l_hand,SEGI.r_hand];
+  for(f=0;f<FC;f++){var g=near[f];if(ok[f]||g<0)continue;
+    var k=[K[g*3],K[g*3+1],K[g*3+2]],a=[A[g*3],A[g*3+1],A[g*3+2]],hand=-1,best=Infinity;
+    hands.forEach(function(h){var hp=P(g,h),d=Math.hypot(hp[0]-k[0],hp[1]-k[1],hp[2]-k[2]);if(d<best){best=d;hand=h}});
+    var Rg=R(g,hand),Rf=R(f,hand),hg=P(g,hand),hf=P(f,hand);
+    if(hand<0||!good(Rg)||!good(Rf)||!isFinite(hf[0]+hf[1]+hf[2])){K[f*3]=NaN;continue}
+    var off=mul(Rf,mulT(Rg,[k[0]-hg[0],k[1]-hg[1],k[2]-hg[2]])),ad=mul(Rf,mulT(Rg,a));
+    K[f*3]=hf[0]+off[0];K[f*3+1]=hf[1]+off[1];K[f*3+2]=hf[2]+off[2];A[f*3]=ad[0];A[f*3+1]=ad[1];A[f*3+2]=ad[2]}
+  var L=33*.0254,pr=[[0,0],[.024,0],[.025,.012],[.014,.03],[.0125,.22],[.014,.38],[.024,.56],[.0325,.72],[.033,.95],[.026,.99],[0,1]];
+  BATM=new THREE.Mesh(new THREE.LatheGeometry(pr.map(function(q){return new THREE.Vector2(q[0],q[1]*L)}),24),new THREE.MeshStandardMaterial({color:0xd8b98c,roughness:.55,metalness:.05}));
+  BATM.castShadow=true;scene.add(BATM);BATK=K;BATA=A;
+})();
+
+// Hitting: the ball Theia tracked (segment "ball0"). Shown on the frames it was seen,
+// with the path it took drawn behind it (gaps in tracking are left as gaps).
+var BALLM=null,BALLP=null;
+if(HIT)(function(){
+  var bi=-1;(C3D.labels||[]).forEach(function(l,i){if(String(l).replace(/_4X4/i,'').toLowerCase()==='ball0')bi=i});
+  if(bi<0||bi>=NS)return;
+  var ps=C3D.positions,B=new Float32Array(FC*3).fill(NaN),seen=0,seg=[],f;
+  for(f=0;f<FC;f++){var pi=(f*NS+bi)*3,x=ps[pi],y=ps[pi+1],z=ps[pi+2];
+    if(!isFinite(x+y+z)||Math.abs(x)+Math.abs(y)+Math.abs(z)===0)continue;
+    B[f*3]=x;B[f*3+1]=z;B[f*3+2]=-y;seen++;
+    if(f>0&&isFinite(B[(f-1)*3]))seg.push(B[(f-1)*3],B[(f-1)*3+1],B[(f-1)*3+2],x,z,-y)}
+  if(seen<3)return;
+  BALLM=new THREE.Mesh(new THREE.SphereGeometry(.0366,20,14),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6}));
+  BALLM.castShadow=true;BALLM.visible=false;scene.add(BALLM);BALLP=B;
+  if(seg.length){var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(seg),3));
+    scene.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.35})))}
+})();
+
 // COM dot + trail
 var comDot=new THREE.Mesh(new THREE.SphereGeometry(.035,20,14),new THREE.MeshBasicMaterial({color:ACCI}));scene.add(comDot);
 var comShadow=new THREE.Mesh(new THREE.RingGeometry(.03,.05,32),new THREE.MeshBasicMaterial({color:ACCI,transparent:true,opacity:.6,side:THREE.DoubleSide}));comShadow.rotation.x=-PI/2;scene.add(comShadow);
@@ -428,6 +488,8 @@ function applyFrame(f){f=clampF(Math.round(f));
   for(var i=0;i<NR;i++){var o=f*NR+i,n=RENDERABLE[i];joints[n].position.set(TP[o*3],TP[o*3+1],TP[o*3+2]);segGroups[n].position.copy(joints[n].position);segGroups[n].quaternion.set(TQ[o*4],TQ[o*4+1],TQ[o*4+2],TQ[o*4+3])}
   for(var b=0;b<BONES.length;b++){var bo=boneObjs[BONES[b][0]+'-'+BONES[b][1]],pj=joints[BONES[b][0]].position,cj=joints[BONES[b][1]].position;
     bo.position.lerpVectors(pj,cj,.5);tmpV.subVectors(cj,pj);var l=tmpV.length();if(l<.001)continue;bo.scale.set(1,l/2,1);bo.quaternion.setFromUnitVectors(UPV,tmpV.normalize())}
+  if(BALLM){var lk=f*3;if(isFinite(BALLP[lk])){BALLM.visible=true;BALLM.position.set(BALLP[lk],BALLP[lk+1],BALLP[lk+2])}else BALLM.visible=false}
+  if(BATM){var bk=f*3;if(isFinite(BATK[bk])&&(BATA[bk]||BATA[bk+1]||BATA[bk+2])){BATM.visible=true;BATM.position.set(BATK[bk],BATK[bk+2],-BATK[bk+1]);BATM.quaternion.setFromUnitVectors(UPV,tmpV.set(BATA[bk],BATA[bk+2],-BATA[bk+1]).normalize())}else BATM.visible=false}
   comDot.position.set(TRAIL[f*3],TRAIL[f*3+1],TRAIL[f*3+2]);comShadow.position.set(TRAIL[f*3],.006,TRAIL[f*3+2]);
   trailGeo.setDrawRange(0,f+1);gTrail.setDrawRange(0,f+1);
   var pi=f*NR+PELVIS_I;pelvisTarget.set(TP[pi*3],1,TP[pi*3+2]);
@@ -571,7 +633,7 @@ function exportFinish(){
 $('xbtn').addEventListener('click',function(e){e.stopPropagation();exportStart()});
 $('xcancel').addEventListener('click',function(){if(!XP)return;XP.cancelled=true;XP.started=false;if(XP.rec&&XP.rec.state!=='inactive')XP.rec.stop();else exportCleanup()});
 
-API.setActive=function(a){if(!VREADY)return;if(a&&PLAYING){vid.playbackRate=SPEED;vid.play().catch(function(){})}else vid.pause();if(a)requestAnimationFrame(resize)};
+API.setActive=function(a){if(!a)unlock();if(!VREADY)return;if(a&&PLAYING){vid.playbackRate=SPEED;vid.play().catch(function(){})}else vid.pause();if(a)requestAnimationFrame(resize)};
 API.jumpTo=jumpTo;
 if(API.pendingJump){jumpTo(API.pendingJump);API.pendingJump=null}
 

@@ -78,7 +78,9 @@ const MotionStage = forwardRef<MotionStageHandle, Props>(function MotionStage(
     [p.id, detail.c3dUrl, detail.videoUrl, accent, hitting],
   );
 
-  useEffect(() => { fallbackDone.current = false; pageLoaded.current = false; }, [html]);
+  useEffect(() => { fallbackDone.current = false; pageLoaded.current = false; onScrollLock?.(false); }, [html]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!active) onScrollLock?.(false); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onScrollLock?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The page ignores these until it has loaded, so they are sent again on load.
   const pushPictures = () => {
@@ -150,7 +152,12 @@ const MotionStage = forwardRef<MotionStageHandle, Props>(function MotionStage(
   };
 
   return (
-    <View style={{ height, backgroundColor: '#000' }}>
+    // Fail-safe: whatever the page did, lifting the finger gives scrolling back.
+    <View
+      style={{ height, backgroundColor: '#000' }}
+      onTouchEnd={(e) => { if (e.nativeEvent.touches.length === 0) onScrollLock?.(false); }}
+      onTouchCancel={() => onScrollLock?.(false)}
+    >
       <WebView
         ref={webRef}
         source={{ html, baseUrl: MESH_BASE_URL }}
@@ -165,6 +172,9 @@ const MotionStage = forwardRef<MotionStageHandle, Props>(function MotionStage(
         mixedContentMode="always"
         onMessage={onMessage}
         onLoadEnd={() => { pageLoaded.current = true; pushPictures(); }}
+        // iOS kills a WebGL page under memory pressure and leaves a blank view; bring it back.
+        onContentProcessDidTerminate={() => { pageLoaded.current = false; onScrollLock?.(false); webRef.current?.reload(); }}
+        onLoadStart={() => { pageLoaded.current = false; onScrollLock?.(false); }}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         setSupportMultipleWindows={false}

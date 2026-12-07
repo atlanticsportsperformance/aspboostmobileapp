@@ -41,6 +41,13 @@ export const PICS_CSS = String.raw`
 .kp .v{font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.05;margin-top:3px;font-variant-numeric:tabular-nums}
 .kp .m{font-size:10.5px;font-weight:600;color:var(--mute);margin-top:3px;white-space:nowrap}
 .kp .z{font-size:10.5px;font-weight:800;margin-top:2px;min-height:13px}
+.bb{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--hair);border-radius:16px;background:var(--card)}
+.bb div{padding:13px 2px 12px;text-align:center;border-left:1px solid var(--hair);min-width:0}.bb div:first-child{border-left:0}
+.bb label,.bb2 label{display:block;font-size:9px;font-weight:800;letter-spacing:1.1px;color:var(--mute);white-space:nowrap}
+.bb b{display:block;font-size:23px;font-weight:800;letter-spacing:-.8px;margin-top:6px;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bb b small,.bb2 b small{font-size:10.5px;color:var(--mute);font-weight:700;letter-spacing:0;margin-left:1px}
+.bb2{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}.bb2 div{text-align:center;min-width:0}
+.bb2 b{display:block;font-size:15px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
 .pip .tag{position:absolute;left:6px;bottom:5px;font-size:9px;font-weight:800;letter-spacing:1px;color:rgba(255,255,255,.8);text-shadow:0 1px 2px #000}
 `;
 
@@ -158,7 +165,7 @@ function stage3(el,cam,tgt,build){
   r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.setSize(w,h);el.appendChild(r.domElement);
   var sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(30,w/h,.05,60);c.position.set(cam[0],cam[1],cam[2]);
   sc.add(new THREE.HemisphereLight(0xffffff,0x1b2430,1.05));var dl=new THREE.DirectionalLight(0xffffff,.5);dl.position.set(1,3,2);sc.add(dl);
-  var oc=new THREE.OrbitControls(c,r.domElement);oc.enablePan=false;oc.enableZoom=false;oc.minPolarAngle=.25;oc.maxPolarAngle=1.52;oc.target.set(tgt[0],tgt[1],tgt[2]);oc.update();
+  var oc=new THREE.OrbitControls(c,r.domElement);oc.enablePan=false;oc.enableZoom=true;oc.minPolarAngle=.25;oc.maxPolarAngle=1.52;oc.target.set(tgt[0],tgt[1],tgt[2]);var d0=c.position.distanceTo(oc.target);oc.minDistance=d0*.35;oc.maxDistance=d0*1.5;oc.update();
   build(sc);var q=false;function draw(){q=false;r.render(sc,c)}oc.addEventListener('change',function(){if(!q){q=true;requestAnimationFrame(draw)}});draw();
   orbitGate(el,oc);
   if(window.ResizeObserver)new ResizeObserver(function(){var w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setSize(w,h);c.aspect=w/h;c.updateProjectionMatrix();draw()}).observe(el);
@@ -166,6 +173,11 @@ function stage3(el,cam,tgt,build){
 function V(x,y,z){return new THREE.Vector3(x,y,z)}
 function line(pts,col,op,dash){var g=new THREE.BufferGeometry().setFromPoints(pts),m=dash?new THREE.LineDashedMaterial({color:col,transparent:true,opacity:op,dashSize:.05,gapSize:.06}):new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op});var l=new THREE.Line(g,m);if(dash)l.computeLineDistances();return l}
 function tube(pts,rad,col,op){return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,rad,10,false),new THREE.MeshBasicMaterial({color:col,transparent:op<1,opacity:op}))}
+// Home plate on the floor: front edge at x=f (toward the pitcher), centred on z=zc, back tip toward the catcher.
+function plate(sc,f,zc){var w=8.5*IN,y=.003,P=[V(f,y,zc-w),V(f,y,zc+w),V(f-w,y,zc+w),V(f-2*w,y,zc),V(f-w,y,zc-w),V(f,y,zc-w)];
+  var sh=new THREE.Shape();sh.moveTo(P[0].x,-P[0].z);for(var i=1;i<P.length;i++)sh.lineTo(P[i].x,-P[i].z);
+  var m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=y;sc.add(m);
+  sc.add(line(P,0xffffff,.75))}
 function floor(sc,cx,cz){var g=new THREE.GridHelper(4,16,0x1b2430,0x141b24);g.position.set(cx,0,cz);sc.add(g)}
 function cyl(a,b,r1,r2,col){var d=b.clone().sub(a),m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),20),new THREE.MeshLambertMaterial({color:col}));m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return m}
 function ball(p,col,r){var m=new THREE.Mesh(new THREE.SphereGeometry(r||.037,24,16),new THREE.MeshLambertMaterial({color:col}));m.position.copy(p);return m}
@@ -174,6 +186,15 @@ function hitting(C){
   var S=C&&C.swing, ALL=(C&&C.session)||[], A='var(--acc)', out=[];
   if(!S){show([sec('Bat path','','<p class="note">The bat and ball weren’t tracked on this swing, so there’s no contact to show. The 3D body and video above still work.</p>')]);return}
   var NS=ALL.length, swings=NS+' swing'+(NS===1?'':'s');
+
+  // 0 · the numbers: bat and ball on this swing
+  var ET=CFG.eventTimes||{}, ttc=ok(ET.contact)&&ok(ET.fm)&&ET.contact>ET.fm?ET.contact-ET.fm:null;
+  var cell=function(l,v,u,c){return '<div><label>'+l+'</label><b'+(c?' style="color:'+c+'"':'')+'>'+v+(v==='—'?'':'<small>'+u+'</small>')+'</b></div>'};
+  out.push(sec('Bat & ball','this swing','<div class="bb">'+
+    cell('BAT SPEED',ok(S.batPeakMph)?n1(S.batPeakMph):'—','mph')+cell('EXIT VELO',ok(S.exitMph)?n1(S.exitMph):'—','mph',A)+
+    cell('LAUNCH',ok(S.launchDeg)?Math.round(S.launchDeg):'—','°')+cell('ATTACK',ok(S.attackDeg)?Math.round(S.attackDeg):'—','°')+'</div>'+
+    '<div class="bb2">'+cell('SMASH',ok(S.exitMph)&&S.batPeakMph>0?(S.exitMph/S.batPeakMph).toFixed(2):'—','')+
+    cell('SQUARED UP',ok(S.squaredUpPct)?Math.round(S.squaredUpPct):'—','%')+cell('TIME TO CONTACT',ttc!=null?ttc.toFixed(2):'—','s')+'</div>'));
 
   // 1 · bat path (3D)
   var hasPath=S.path&&S.path.length>2;
@@ -221,7 +242,7 @@ function hitting(C){
   var side=Math.abs(S.acrossIn)<3?'over the middle':S.acrossIn>0?'toward the pull side':'toward the opposite side';
   var t4=(S.outFrontIn>=0?'Out in front of':'Behind')+' your front foot'+(NS>1?', '+side+'. Your session average is '+Math.abs(Math.round(avg))+' in'+(avg<0?' behind':'')+'.':'.');
   out.push(sec('Contact point',swings+' · drag to spin','<div class="g3" id="g3plate" style="height:250px"></div>'+
-    '<div class="legend" style="margin-top:8px"><span><i style="width:14px;height:2px;border-radius:1px;background:#fff"></i>FRONT FOOT</span>'+(NS>1?'<span><i style="width:14px;height:2px;border-radius:0;background:repeating-linear-gradient(90deg,#fff 0 3px,transparent 3px 6px)"></i>YOUR AVERAGE</span>':'')+(S.zone?'<span><i style="border-radius:2px;background:rgba(156,163,175,.35);border:1px solid #9ca3af"></i>YOUR ZONE</span>':'')+'</div>'+
+    '<div class="legend" style="margin-top:8px"><span><i style="width:14px;height:2px;border-radius:1px;background:#fff"></i>FRONT FOOT</span>'+(NS>1?'<span><i style="width:14px;height:2px;border-radius:0;background:repeating-linear-gradient(90deg,#fff 0 3px,transparent 3px 6px)"></i>YOUR AVERAGE</span>':'')+(S.zone?'<span><i style="border-radius:2px;background:rgba(156,163,175,.35);border:1px solid #9ca3af"></i>YOUR ZONE</span>':'')+(ok((CFG.scalarMetrics||{}).contactFrontIn)?'<span><i style="border-radius:1px;background:rgba(255,255,255,.2);border:1px solid #fff"></i>HOME PLATE</span>':'')+'</div>'+
     lead(Math.abs(Math.round(S.outFrontIn)),' in',t4)));
 
   // 5 · add bat speed
@@ -235,7 +256,11 @@ function hitting(C){
   if(typeof THREE==='undefined'||!THREE.OrbitControls)return;
 
   // contact frame (x → pitcher, y → pull side, z up, origin = the ball at contact) → three (y up)
-  var H=S.contactHeightIn*IN, M=function(p){return V(p[0],p[2]+H,-p[1])};
+  // the frame's y is the pull side, which is the other way for a lefty: flip it so a lefty is drawn as a lefty
+  var LS=S.bats==='L'?-1:1;
+  // the desktop measures contact against the plate it finds on the floor; without that there is no plate to draw
+  var CF=(CFG.scalarMetrics||{}).contactFrontIn, hasPlate=ok(CF);
+  var H=S.contactHeightIn*IN, M=function(p){return V(p[0],p[2]+H,-p[1]*LS)};
   if(hasPath){
     var P=S.path,N=P.length-1,ci=0;P.forEach(function(s,i){if(Math.abs(s.ms)<Math.abs(P[ci].ms))ci=i});
     var K=P.map(function(s){return M(s.handle)}),TP=P.map(function(s){return M(s.tip)}),SW=P.map(function(s){return M(s.sweet)});
@@ -243,6 +268,7 @@ function hitting(C){
     var ICE=new THREE.Color('#5ce1ff'),ORG=new THREE.Color('#fb923c');
     stage3($('g3path'),[-2.0,2.25,3.35*sd],[-.22,.90,-.38*sd],function(sc){
       floor(sc,0,0);
+      if(hasPlate)plate(sc,-CF*IN,S.acrossIn*IN*LS);
       var pos=[],col=[],idx=[];for(var i=0;i<=N;i++){var t=Math.max(0,Math.min(1,P[i].mph/vmax)),c=ICE.clone().lerp(ORG,Math.pow(t,1.6)).multiplyScalar(.18+.82*Math.pow(t,1.2));
         [K[i],TP[i]].forEach(function(p){pos.push(p.x,p.y,p.z);col.push(c.r,c.g,c.b)});if(i<N){var a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}
       var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);
@@ -259,10 +285,11 @@ function hitting(C){
   }
   stage3($('g3plate'),[-2.15,1.75,1.9],[.22,.42,0],function(sc){
     floor(sc,0,0);
+    if(hasPlate)plate(sc,(S.outFrontIn-CF)*IN,0);
     sc.add(line([V(0,.004,-.5),V(0,.004,.5)],0xffffff,.8));
     if(S.zone){var w=8.5*IN,z0=S.zone.bottomIn*IN,z1=S.zone.topIn*IN;sc.add(line([V(0,z0,-w),V(0,z0,w),V(0,z1,w),V(0,z1,-w),V(0,z0,-w)],0x9ca3af,.55));
       var m=new THREE.Mesh(new THREE.PlaneGeometry(2*w,z1-z0),new THREE.MeshBasicMaterial({color:0x9ca3af,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false}));m.rotation.y=Math.PI/2;m.position.set(0,(z0+z1)/2,0);sc.add(m)}
-    ALL.forEach(function(s){var p=V(s.outFrontIn*IN,s.contactHeightIn*IN,-s.acrossIn*IN);
+    ALL.forEach(function(s){var p=V(s.outFrontIn*IN,s.contactHeightIn*IN,-s.acrossIn*IN*LS);
       if(s.pitchId===S.pitchId){sc.add(ball(p,0xfb923c));sc.add(line([p,V(p.x,0,p.z)],0xfb923c,.7));var rg=new THREE.Mesh(new THREE.RingGeometry(.03,.042,32),new THREE.MeshBasicMaterial({color:0xfb923c,side:THREE.DoubleSide}));rg.rotation.x=-Math.PI/2;rg.position.set(p.x,.004,p.z);sc.add(rg)}
       else{var b=new THREE.Mesh(new THREE.SphereGeometry(.03,20,14),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.42}));b.position.copy(p);sc.add(b);sc.add(line([p,V(p.x,0,p.z)],0xffffff,.12))}});
     if(NS>1)sc.add(line([V(avg*IN,.004,-.42),V(avg*IN,.004,.42)],0xffffff,.6,true));

@@ -38,7 +38,7 @@ export default function MocapPitchDetailScreen({ navigation, route }: any) {
   // The open take. Starts at the one navigated to; the header's take button swaps it in place.
   const [pitchId, setPitchId] = useState<string>(route.params.pitchId);
   const [takes, setTakes] = useState<MocapPitch[]>(route.params.takes ?? []);
-  const [contact, setContact] = useState<{ pitchId: string; data: SwingContactResponse } | null>(null);
+  const [contact, setContact] = useState<{ pitchId: string; data: SwingContactResponse | null } | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,7 +64,7 @@ export default function MocapPitchDetailScreen({ navigation, route }: any) {
         // The pictures under the stage; a failed request just leaves them out.
         fetchSwingContact(athleteId, pitchId, session.access_token)
           .then((data) => { if (mounted.current) setContact({ pitchId, data }); })
-          .catch((e) => console.warn('[mocap] swing contact unavailable:', e));
+          .catch((e) => { console.warn('[mocap] swing contact unavailable:', e); if (mounted.current) setContact({ pitchId, data: null }); });
       }
     } catch (error) {
       console.error('Error loading pitch detail:', error);
@@ -168,11 +168,14 @@ function DetailBody(props: {
   onPickTake: (pitchId: string) => void;
   contact: SwingContactResponse | null | undefined;
 }) {
-  const { detail, hitting, accent, tab, takes } = props;
+  const { detail, hitting, accent, takes } = props;
   const p = detail.pitch;
   const { model } = useReportModel(detail);
   const scores = { composite: model.composite, tier: model.tier };
   const [sheet, setSheet] = useState(false);
+  // Energy is drawn from the saved curves; with none there is nothing to show, so no tab.
+  const tabs = useMemo(() => (p.curves && Object.keys(p.curves).length ? TABS : TABS.filter((t) => t.key !== 'energy')), [p.curves]);
+  const tab = tabs.some((t) => t.key === props.tab) ? props.tab : 'motion';
 
   // Tier word per metric for the pitching key-position cards.
   const tiers = useMemo(() => {
@@ -206,7 +209,7 @@ function DetailBody(props: {
   return (
     <View style={[steelStyles.screen, { paddingTop: props.topInset }]}>
       <ScrollView
-        scrollEnabled={!props.scrollLocked}
+        scrollEnabled={!(props.scrollLocked && tab === 'motion')}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={
@@ -217,7 +220,7 @@ function DetailBody(props: {
           {takes.length > 1 && takeIdx >= 0 && (
             <Pressable onPress={() => setSheet(true)} hitSlop={8} style={styles.takeBtn}>
               {props.loadingTake ? (
-                <ActivityIndicator size="small" color={STEEL.sub} />
+                <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <Text style={styles.takeBtnText}>{takeIdx + 1} of {takes.length} ▾</Text>
               )}
@@ -242,7 +245,7 @@ function DetailBody(props: {
         </View>
 
         <View style={styles.seg}>
-          <Segmented options={TABS} value={tab} onChange={props.setTab} />
+          <Segmented options={tabs} value={tab} onChange={props.setTab} />
         </View>
 
         {/* Motion stays mounted so switching tabs doesn't reload the stage. */}
@@ -314,9 +317,9 @@ const styles = StyleSheet.create({
   takeBtn: {
     position: 'absolute', right: 16, bottom: 6, zIndex: 2, minWidth: 74, alignItems: 'center',
     paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
-    backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule,
+    backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.sub,
   },
-  takeBtnText: { color: STEEL.sub, fontSize: 12.5, fontWeight: '700' },
+  takeBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '86%',
