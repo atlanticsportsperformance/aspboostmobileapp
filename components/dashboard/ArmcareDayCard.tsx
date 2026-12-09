@@ -16,6 +16,7 @@ import React, { useRef } from 'react';
 import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { softFill } from '../../lib/warmSafe';
 
 const ACCENT = '#F87171';
 
@@ -77,7 +78,7 @@ export default function ArmcareDayCard({ test, onPress }: Props) {
           {/* Soft tier-tinted wash that fades to transparent — gives the
               row a faint warm glow without re-introducing a card box. */}
           <LinearGradient
-            colors={[`${ACCENT}14`, `${ACCENT}05`, 'transparent']}
+            colors={[softFill(ACCENT, '14'), softFill(ACCENT, '05'), 'transparent']}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={StyleSheet.absoluteFillObject}
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: `${ACCENT}14`,
+    backgroundColor: softFill(ACCENT, '14'),
   },
   middle: { flex: 1, gap: 2 },
   right: { marginLeft: 8 },

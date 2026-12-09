@@ -37,6 +37,7 @@ import {
   totalStrengthZone,
   type Zone,
 } from '../lib/armcare/zones';
+import { softFill, softStroke } from '../lib/warmSafe';
 
 const ACCENT = '#F87171';
 const ACCENT_DEEP = '#EF4444';
@@ -394,7 +395,7 @@ function Hero({
   if (!last) {
     return (
       <View style={styles.heroEmptyWrap}>
-        <View style={[styles.iconWrap, { borderColor: `${ACCENT}44`, backgroundColor: `${ACCENT}14` }]}>
+        <View style={[styles.iconWrap, { borderColor: softStroke(ACCENT, '44'), backgroundColor: softFill(ACCENT, '14') }]}>
           <MaterialCommunityIcons name="arm-flex" size={28} color={ACCENT} />
         </View>
         <Text style={styles.heroTitle}>No tests yet</Text>
@@ -692,9 +693,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: `${ACCENT}1F`,
+    backgroundColor: softFill(ACCENT, '1F'),
     borderWidth: 1,
-    borderColor: `${ACCENT}55`,
+    borderColor: softStroke(ACCENT, '55'),
   },
   eyebrowText: {
     color: ACCENT,
@@ -816,9 +817,9 @@ const styles = StyleSheet.create({
   startBtnShadow: {
     alignSelf: 'stretch',
     borderRadius: 18,
-    shadowColor: ACCENT,
+    shadowColor: '#000', // a red glow under the button reads brown on black
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.35,
     shadowRadius: 10,
     elevation: 8,
   },

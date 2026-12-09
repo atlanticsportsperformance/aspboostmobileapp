@@ -284,8 +284,8 @@ const styles = StyleSheet.create({
   },
   // Booking window blocked - amber/warning style
   windowBlockedButton: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',  // amber-500 with 15% opacity
-    borderColor: 'rgba(245, 158, 11, 0.4)',       // amber-500 with 40% opacity
+    backgroundColor: 'rgba(255,255,255,0.05)',  // amber-500 with 15% opacity
+    borderColor: '#f59e0b',       // amber-500 with 40% opacity
     paddingHorizontal: 10,
     paddingVertical: 6,
     maxWidth: 100,

@@ -371,7 +371,7 @@ function ConnectStep({
   if (!ble.supported) {
     return (
       <View style={styles.body}>
-        <View style={[styles.iconCircle, { backgroundColor: 'rgba(248,113,113,0.1)' }]}>
+        <View style={[styles.iconCircle, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
           <Ionicons name="bluetooth" size={32} color="#f87171" />
         </View>
         <Text style={styles.title}>Bluetooth not available</Text>
@@ -449,7 +449,7 @@ function ConnectStep({
             backgroundColor: isConnected
               ? 'rgba(52,211,153,0.1)'
               : isError
-              ? 'rgba(248,113,113,0.1)'
+              ? 'rgba(255,255,255,0.05)'
               : 'rgba(155,221,255,0.08)',
           },
         ]}
@@ -1103,7 +1103,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: 'rgba(250,204,21,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignSelf: 'stretch',
   },
   warnText: {
@@ -1253,7 +1253,7 @@ const styles = StyleSheet.create({
   discardRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
     width: '100%', paddingVertical: 11, borderRadius: 12, borderWidth: 1,
-    borderColor: 'rgba(248,113,113,0.3)', backgroundColor: 'rgba(248,113,113,0.06)', marginTop: 4,
+    borderColor: '#f87171', backgroundColor: 'rgba(255,255,255,0.05)', marginTop: 4,
   },
   discardRowText: { color: '#fca5a5', fontSize: 13, fontWeight: '700' },
   liveRunningRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%',
@@ -1263,6 +1263,6 @@ const styles = StyleSheet.create({
   liveRunningCount: { color: '#fff', fontFamily: 'Menlo', fontWeight: '800', fontSize: 14 },
   stopSessionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     width: '100%', paddingVertical: 14, borderRadius: 13,
-    backgroundColor: 'rgba(248,113,113,0.15)', borderWidth: 1, borderColor: '#f87171' },
+    backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: '#f87171' },
   stopSessionText: { color: '#fca5a5', fontWeight: '700', fontSize: 15 },
 });

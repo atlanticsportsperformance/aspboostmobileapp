@@ -20,6 +20,7 @@ import { getUnreadMessagesCount } from '../lib/unreadMessages';
 import { useAthlete } from '../contexts/AthleteContext';
 import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
+import { softFill, softStroke } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -74,8 +75,8 @@ const getZoneLabel = (percentile: number) => {
 const getZoneBgColor = (percentile: number) => {
   if (percentile >= 75) return 'rgba(74, 222, 128, 0.2)';
   if (percentile >= 50) return 'rgba(155, 221, 255, 0.2)';
-  if (percentile >= 25) return 'rgba(252, 211, 77, 0.2)';
-  return 'rgba(239, 68, 68, 0.2)';
+  if (percentile >= 25) return 'rgba(255,255,255,0.05)';
+  return 'rgba(255,255,255,0.05)';
 };
 
 export default function ForceProfileScreen({ route, navigation }: any) {
@@ -684,7 +685,7 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
               </Text>
             </View>
           </View>
-          <View style={[styles.radarTooltipZoneBadge, { backgroundColor: getZoneBgColor(selectedData.current.percentile), borderColor: getZoneColor(selectedData.current.percentile) + '50' }]}>
+          <View style={[styles.radarTooltipZoneBadge, { backgroundColor: getZoneBgColor(selectedData.current.percentile), borderColor: softStroke(getZoneColor(selectedData.current.percentile), '50') }]}>
             <Text style={[styles.radarTooltipZoneText, { color: getZoneColor(selectedData.current.percentile) }]}>
               {getZoneLabel(selectedData.current.percentile)}
             </Text>
@@ -779,7 +780,7 @@ function MetricRow({ metric, delay, onPress }: { metric: RadarDataPoint; delay: 
             <Text style={styles.metricRowName}>{displayName}</Text>
             <Text style={styles.metricRowDesc}>{getDescription(displayName)}</Text>
           </View>
-          <View style={[styles.metricZonePill, { borderColor: color + '40' }]}>
+          <View style={[styles.metricZonePill, { borderColor: softStroke(color, '40') }]}>
             <Text style={[styles.metricZonePillText, { color }]}>{zone}</Text>
           </View>
         </View>
@@ -803,7 +804,7 @@ function MetricRow({ metric, delay, onPress }: { metric: RadarDataPoint; delay: 
             <View style={{ flex: 1 }}>
               <View style={styles.metricBarTrack}>
                 <View style={styles.metricBarP50} />
-                <View style={[styles.metricBarFillStatic, { width: `${previous.percentile}%`, backgroundColor: getZoneColor(previous.percentile) + '50' }]} />
+                <View style={[styles.metricBarFillStatic, { width: `${previous.percentile}%`, backgroundColor: softFill(getZoneColor(previous.percentile), '50') }]} />
               </View>
             </View>
             <Text style={styles.metricBarValuePrev}>{Math.round(previous.percentile)}%</Text>
@@ -879,12 +880,12 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   noDataContainer: {
-    backgroundColor: 'rgba(252, 211, 77, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(252, 211, 77, 0.2)',
+    borderColor: '#fcd34d',
   },
   noDataTitle: {
     fontSize: 18,

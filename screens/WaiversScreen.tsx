@@ -267,8 +267,8 @@ export default function WaiversScreen({ navigation, route }: any) {
             padding: 14,
             borderRadius: 14,
             borderWidth: 1,
-            borderColor: 'rgba(239,68,68,0.4)',
-            backgroundColor: 'rgba(239,68,68,0.08)',
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(255,255,255,0.05)',
             flexDirection: 'row',
             gap: 10,
           }}
@@ -543,11 +543,11 @@ const styles = StyleSheet.create({
     color: COLORS.black,
   },
   pendingCard: {
-    backgroundColor: 'rgba(234, 179, 8, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(234, 179, 8, 0.3)',
+    borderColor: '#eab308',
   },
   signedCard: {
     backgroundColor: 'rgba(34, 197, 94, 0.1)',
@@ -557,8 +557,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(34, 197, 94, 0.2)',
   },
   needsResigningCard: {
-    backgroundColor: 'rgba(234, 179, 8, 0.1)',
-    borderColor: 'rgba(234, 179, 8, 0.3)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderColor: '#eab308',
   },
   cardContent: {
     flexDirection: 'row',
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(234, 179, 8, 0.2)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,

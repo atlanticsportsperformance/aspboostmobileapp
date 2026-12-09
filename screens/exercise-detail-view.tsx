@@ -2412,8 +2412,8 @@ const instructionStyles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderColor: '#f59e0b',
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   calloutRow: {
     flexDirection: 'row',

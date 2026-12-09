@@ -20,6 +20,7 @@ import { PitchPaths3D } from './three/PitchPaths3D';
 import { PercentileLadder } from './PercentileLadder';
 import { FB_VELO_NORMS, normalizePlayLevel } from '../../../lib/norms';
 import { pitchDisplay } from './pitchTypeDisplay';
+import { softFill, softStroke } from '../../../lib/warmSafe';
 
 interface StuffPlusEntry {
   pitchType: string;
@@ -140,7 +141,7 @@ function ArsenalRow({ entry }: { entry: ArsenalEntry }) {
       <View
         style={[
           rowStyles.pitchTag,
-          { backgroundColor: `${display.hex}1F`, borderColor: `${display.hex}55` },
+          { backgroundColor: softFill(display.hex, '1F'), borderColor: softStroke(display.hex, '55') },
         ]}
       >
         <Text style={[rowStyles.pitchShort, { color: display.hex }]}>

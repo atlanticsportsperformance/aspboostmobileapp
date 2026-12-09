@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', overflow: 'hidden',
   },
   pillDone: { color: '#34D399', backgroundColor: 'rgba(52,211,153,0.13)' },
-  pillMissed: { color: '#F87171', backgroundColor: 'rgba(239,68,68,0.13)' },
+  pillMissed: { color: '#F87171', backgroundColor: 'rgba(255,255,255,0.05)' },
   cardMeta: { color: '#6B7280', fontSize: 11.5, marginTop: 4 },
   routine: { marginTop: 9, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.06)' },
   routineName: { color: '#9CA3AF', fontSize: 12, fontWeight: '600' },

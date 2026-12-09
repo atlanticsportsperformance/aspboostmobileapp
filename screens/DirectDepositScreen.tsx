@@ -128,7 +128,7 @@ const st = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', color: 'rgba(255,255,255,0.9)' },
   pad: { paddingHorizontal: 16, paddingBottom: 40, gap: 12 },
   lead: { fontSize: 13, color: 'rgba(255,255,255,0.6)', lineHeight: 18 },
-  err: { borderRadius: 12, borderWidth: 1, borderColor: 'rgba(248,113,113,0.3)', backgroundColor: 'rgba(248,113,113,0.1)', padding: 12 },
+  err: { borderRadius: 12, borderWidth: 1, borderColor: '#f87171', backgroundColor: 'rgba(255,255,255,0.05)', padding: 12 },
   errText: { color: '#fca5a5', fontSize: 13 },
   card: { backgroundColor: '#131317', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 16 },
   cardDone: { borderColor: 'rgba(74,222,128,0.3)', backgroundColor: 'rgba(74,222,128,0.06)' },

@@ -675,25 +675,27 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   warning: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: '#FBBF24',
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,
   },
   warningTitle: {
     fontWeight: '600',
-    color: '#92400E',
+    color: '#FCD34D',
     marginBottom: 4,
   },
   warningText: {
-    color: '#92400E',
+    color: '#FCD34D',
     fontSize: 13,
   },
   restrictionItem: {
     marginBottom: 8,
   },
   restrictionDesc: {
-    color: '#92400E',
+    color: '#FCD34D',
     fontSize: 12,
     marginLeft: 12,
     marginTop: 2,

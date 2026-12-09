@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 
 export interface FABMenuItem {
   id: string;
@@ -28,38 +29,117 @@ interface FABMenuProps {
   totalBadgeCount?: number;
 }
 
+function renderIcon(item: FABMenuItem) {
+  const iconColor = item.isActive
+    ? '#9BDDFF'
+    : item.isBookButton
+    ? '#000000'
+    : '#FFFFFF';
+  const iconSize = 20;
+
+  if (item.iconFamily === 'material-community') {
+    return (
+      <MaterialCommunityIcons
+        name={item.icon as keyof typeof MaterialCommunityIcons.glyphMap}
+        size={iconSize}
+        color={iconColor}
+      />
+    );
+  }
+
+  return (
+    <Ionicons
+      name={item.icon as keyof typeof Ionicons.glyphMap}
+      size={iconSize}
+      color={iconColor}
+    />
+  );
+}
+
+/**
+ * The floating menu card on its own, without the round button. The athlete
+ * tab bar opens its Data and More menus with this, so they look exactly like
+ * the old floating menu. `align` puts the card over the tab that opened it.
+ */
+export function FABSheet({
+  isOpen,
+  onClose,
+  items,
+  align = 'right',
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  items: FABMenuItem[];
+  align?: 'right' | 'center';
+}) {
+  return (
+    <Modal visible={isOpen} transparent animationType="fade" onRequestClose={onClose}>
+      <TouchableOpacity
+        style={[styles.fabOverlay, align === 'center' && styles.fabOverlayCenter]}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <View
+          style={[styles.fabMenu, align === 'center' && styles.fabMenuCenter]}
+          onStartShouldSetResponder={() => true}
+        >
+          {items.map((item) => {
+            if (item.isBookButton) {
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.fabMenuItemBook}
+                  onPress={() => {
+                    onClose();
+                    item.onPress();
+                  }}
+                >
+                  {renderIcon(item)}
+                  <Text style={styles.fabMenuLabelBook}>{item.label}</Text>
+                </TouchableOpacity>
+              );
+            }
+
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.fabMenuItem, item.isActive && styles.fabMenuItemActive]}
+                onPress={() => {
+                  onClose();
+                  item.onPress();
+                }}
+              >
+                <View style={styles.fabMenuIconContainer}>
+                  {renderIcon(item)}
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <View style={styles.fabMenuItemBadge}>
+                      <Text style={styles.fabMenuItemBadgeText}>
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.fabMenuLabel, item.isActive && styles.fabMenuLabelActive]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </TouchableOpacity>
+    </Modal>
+  );
+}
+
 export default function FABMenu({
   isOpen,
   onToggle,
   items,
   totalBadgeCount = 0,
 }: FABMenuProps) {
-  const renderIcon = (item: FABMenuItem) => {
-    const iconColor = item.isActive
-      ? '#9BDDFF'
-      : item.isBookButton
-      ? '#000000'
-      : '#FFFFFF';
-    const iconSize = 20;
-
-    if (item.iconFamily === 'material-community') {
-      return (
-        <MaterialCommunityIcons
-          name={item.icon as keyof typeof MaterialCommunityIcons.glyphMap}
-          size={iconSize}
-          color={iconColor}
-        />
-      );
-    }
-
-    return (
-      <Ionicons
-        name={item.icon as keyof typeof Ionicons.glyphMap}
-        size={iconSize}
-        color={iconColor}
-      />
-    );
-  };
+  // Athletes get the floating tab bar instead; the round button would sit on top of it.
+  const { tabsActive } = useAthleteTabs();
+  if (tabsActive) return null;
 
   return (
     <View style={styles.fabContainer}>
@@ -81,72 +161,7 @@ export default function FABMenu({
         </LinearGradient>
       </TouchableOpacity>
 
-      {/* FAB Menu */}
-      <Modal
-        visible={isOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={onToggle}
-      >
-        <TouchableOpacity
-          style={styles.fabOverlay}
-          activeOpacity={1}
-          onPress={onToggle}
-        >
-          <View style={styles.fabMenu} onStartShouldSetResponder={() => true}>
-            {items.map((item) => {
-              if (item.isBookButton) {
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={styles.fabMenuItemBook}
-                    onPress={() => {
-                      onToggle();
-                      item.onPress();
-                    }}
-                  >
-                    {renderIcon(item)}
-                    <Text style={styles.fabMenuLabelBook}>{item.label}</Text>
-                  </TouchableOpacity>
-                );
-              }
-
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.fabMenuItem,
-                    item.isActive && styles.fabMenuItemActive,
-                  ]}
-                  onPress={() => {
-                    onToggle();
-                    item.onPress();
-                  }}
-                >
-                  <View style={styles.fabMenuIconContainer}>
-                    {renderIcon(item)}
-                    {item.badge !== undefined && item.badge > 0 && (
-                      <View style={styles.fabMenuItemBadge}>
-                        <Text style={styles.fabMenuItemBadgeText}>
-                          {item.badge > 99 ? '99+' : item.badge}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text
-                    style={[
-                      styles.fabMenuLabel,
-                      item.isActive && styles.fabMenuLabelActive,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <FABSheet isOpen={isOpen} onClose={onToggle} items={items} />
     </View>
   );
 }
@@ -186,6 +201,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     padding: 24,
     paddingBottom: 100,
+  },
+  fabOverlayCenter: {
+    alignItems: 'center',
+  },
+  fabMenuCenter: {
+    transform: [{ translateX: -12 }],
   },
   fabMenu: {
     backgroundColor: 'rgba(0, 0, 0, 0.95)',

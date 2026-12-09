@@ -11,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { onBluetoothStateChange, openBluetoothSettings, type BluetoothPermissionState } from '../lib/ble/permissions';
 import { isSameDay, addDays, dayLabel } from '../lib/coachDates';
 import { joinUrlFor } from '../lib/coachOverviewApi';
+import { softFill, softStroke } from '../lib/warmSafe';
 
 const DEFAULT_COLOR = 'rgba(255,255,255,0.15)';
 
@@ -160,7 +161,7 @@ function Chip({ label, active, color, onPress }: { label: string; active: boolea
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: `${color}22`, borderColor: `${color}80` }]}
+      style={[styles.chip, active && { backgroundColor: softFill(color, '22'), borderColor: softStroke(color, '80') }]}
     >
       <View style={[styles.chipDot, { backgroundColor: color }]} />
       <Text style={[styles.chipTxt, active && { color: '#fff' }]}>{label}</Text>
@@ -193,7 +194,7 @@ function SessionCard({ session, expanded, onToggle }: { session: CoachSession; e
         <View style={{ flex: 1 }}>
           <Text style={styles.cardName}>{session.template?.name ?? 'Session'}</Text>
           <View style={styles.cardSubRow}>
-            {catName ? <Text style={[styles.catBadge, { color, backgroundColor: `${color}1f` }]}>{catName}</Text> : null}
+            {catName ? <Text style={[styles.catBadge, { color, backgroundColor: softFill(color, '1f') }]}>{catName}</Text> : null}
             {(session.is_remote ? 'Video call' : session.location?.name) ? (
               <Text style={styles.cardSub}>{session.is_remote ? 'Video call' : session.location?.name}</Text>
             ) : null}
@@ -230,7 +231,7 @@ function SessionCard({ session, expanded, onToggle }: { session: CoachSession; e
                     <Text style={styles.avatarTxt}>{a ? `${a.first_name?.[0] ?? ''}${a.last_name?.[0] ?? ''}` : '?'}</Text>
                   </View>
                   <Text style={styles.rosterName}>{name}</Text>
-                  <View style={[styles.statusPill, { backgroundColor: `${si.color}22` }]}>
+                  <View style={[styles.statusPill, { backgroundColor: softFill(si.color, '22') }]}>
                     <Text style={[styles.statusTxt, { color: si.color }]}>{si.label}</Text>
                   </View>
                 </View>

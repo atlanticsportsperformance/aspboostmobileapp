@@ -9,6 +9,7 @@ import Svg, {
   Stop,
   Line,
 } from 'react-native-svg';
+import { glowColor, glowOpacity, glowShadow } from '../../lib/warmSafe';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -202,7 +203,7 @@ export default function ForceProfileCard({ data, latestPrediction, batSpeedPredi
             styles.circleContainer,
             {
               transform: [{ scale: scaleAnim }],
-              shadowColor: tierHex,
+              shadowColor: glowShadow(tierHex),
               shadowOpacity: tier === 'elite' ? 0.55 : 0.35,
               shadowRadius: 22,
               shadowOffset: { width: 0, height: 0 },
@@ -214,9 +215,9 @@ export default function ForceProfileCard({ data, latestPrediction, batSpeedPredi
             <Svg width="100%" height="100%">
               <Defs>
                 <SvgRadialGradient id="forceHalo" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor={tierHex} stopOpacity="0.45" />
-                  <Stop offset="40%" stopColor={tierHex} stopOpacity="0.15" />
-                  <Stop offset="78%" stopColor={tierHex} stopOpacity="0" />
+                  <Stop offset="0%" stopColor={glowColor(tierHex)} stopOpacity={glowOpacity(tierHex, 0.45)} />
+                  <Stop offset="40%" stopColor={glowColor(tierHex)} stopOpacity={glowOpacity(tierHex, 0.15)} />
+                  <Stop offset="78%" stopColor={glowColor(tierHex)} stopOpacity={glowOpacity(tierHex, 0)} />
                 </SvgRadialGradient>
               </Defs>
               <Circle cx="50%" cy="50%" r="50%" fill="url(#forceHalo)" />
@@ -239,8 +240,8 @@ export default function ForceProfileCard({ data, latestPrediction, batSpeedPredi
               {/* Top-to-bottom glass rim — mimics the Pulse bubble */}
               <SvgLinearGradient id="forceRim" x1="0%" y1="0%" x2="0%" y2="100%">
                 <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-                <Stop offset="40%" stopColor={tierHex} stopOpacity="0.30" />
-                <Stop offset="100%" stopColor={tierHex} stopOpacity="0.10" />
+                <Stop offset="40%" stopColor={glowColor(tierHex)} stopOpacity={glowOpacity(tierHex, 0.30)} />
+                <Stop offset="100%" stopColor={glowColor(tierHex)} stopOpacity={glowOpacity(tierHex, 0.10)} />
               </SvgLinearGradient>
             </Defs>
 
@@ -259,8 +260,8 @@ export default function ForceProfileCard({ data, latestPrediction, batSpeedPredi
               cx={CX}
               cy={CY}
               r={radius}
-              stroke={tierHex}
-              strokeOpacity={0.1}
+              stroke={glowColor(tierHex)}
+              strokeOpacity={glowOpacity(tierHex, 0.1)}
               strokeWidth={STROKE_W}
               fill="none"
             />

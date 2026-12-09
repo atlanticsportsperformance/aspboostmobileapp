@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useStripe, initStripe, CardField, useConfirmSetupIntent } from '@stripe/stripe-react-native';
 import { stripeInitParams } from '../lib/stripePair';
+import { softFill } from '../lib/warmSafe';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://aspboostapp.vercel.app';
 
@@ -673,7 +674,7 @@ export default function BillingScreen({ navigation }: any) {
                       </Text>
                     )}
                   </View>
-                  <View style={[styles.statusBadge, { backgroundColor: `${getStatusColor(payment.status)}20` }]}>
+                  <View style={[styles.statusBadge, { backgroundColor: softFill(getStatusColor(payment.status), '20') }]}>
                     <Text style={[styles.statusBadgeText, { color: getStatusColor(payment.status) }]}>
                       {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
                     </Text>

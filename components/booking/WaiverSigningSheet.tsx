@@ -871,7 +871,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 12,
     padding: 12,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 8,
   },
   errorText: {
@@ -891,10 +891,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginTop: 12,
     padding: 14,
-    backgroundColor: 'rgba(234, 179, 8, 0.06)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(234, 179, 8, 0.25)',
+    borderColor: '#eab308',
     gap: 10,
   },
   guardianHeader: {

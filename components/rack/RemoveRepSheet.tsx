@@ -81,7 +81,7 @@ export const sheetStyles = StyleSheet.create({
   btn: { flex: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   gh: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   ghTxt: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '800' },
-  red: { backgroundColor: 'rgba(229,83,75,0.15)', borderWidth: 1, borderColor: 'rgba(229,83,75,0.5)' },
+  red: { backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: '#e5534b' },
   redTxt: { color: RACK_COLORS.red, fontSize: 14, fontWeight: '800' },
   pri: { backgroundColor: RACK_COLORS.acc },
   priTxt: { color: '#06202E', fontSize: 14, fontWeight: '800' },

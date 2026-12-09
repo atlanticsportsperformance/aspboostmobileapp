@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { StrictRowData } from '../../../lib/mocap/percentiles';
 import { fmtN, ZONES, zoneOf, type Tier } from './model';
+import { glowColor, glowOpacity } from '../../../lib/warmSafe';
 
 const PC = [1, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97, 99];
 const W = 354, TOP = 24, H = 52, BASE = TOP + H, TH = BASE + 34, N = 90;
@@ -102,8 +103,8 @@ export function MetricCurve({ r, id }: { r: StrictRowData; id: string }) {
     <Svg width="100%" viewBox={`0 0 ${W} ${TH}`} style={{ aspectRatio: W / TH, marginTop: 6 }}>
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={c} stopOpacity={0.55} />
-          <Stop offset="1" stopColor={c} stopOpacity={0.06} />
+          <Stop offset="0" stopColor={glowColor(c)} stopOpacity={glowOpacity(c, 0.55)} />
+          <Stop offset="1" stopColor={glowColor(c)} stopOpacity={glowOpacity(c, 0.06)} />
         </LinearGradient>
       </Defs>
       <Path d={g.area(0, W)} fill="rgba(255,255,255,0.045)" />

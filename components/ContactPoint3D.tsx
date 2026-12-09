@@ -366,7 +366,7 @@ export default function ContactPoint3D({ hittraxSwings }: ContactPoint3DProps) {
                     </>
                   ) : avgContactDistance < 17 ? (
                     <>
-                      <View style={[styles.indicatorDot, { backgroundColor: 'rgba(245,158,11,0.2)' }]}>
+                      <View style={[styles.indicatorDot, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
                         <Text style={{ color: '#f59e0b' }}>!</Text>
                       </View>
                       <Text style={styles.indicatorText}>

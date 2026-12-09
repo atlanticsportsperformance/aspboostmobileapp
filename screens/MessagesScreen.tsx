@@ -2821,7 +2821,7 @@ const styles = StyleSheet.create({
   messageFailedText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#7F1D1D',
+    color: '#F87171',
     marginTop: 4,
   },
   loadEarlierButton: {
@@ -3301,7 +3301,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   removeAttachmentButtonDisabled: {
-    backgroundColor: 'rgba(255,68,68,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   removeAttachmentText: {
     color: '#FFFFFF',

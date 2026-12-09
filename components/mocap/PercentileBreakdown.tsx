@@ -24,6 +24,7 @@ import {
   getMetricData,
   buildDistributionPath,
 } from '../../lib/mocap/percentiles';
+import { glowColor, glowOpacity, softFill, softStroke } from '../../lib/warmSafe';
 
 // ─── Tier ladder ─────────────────────────────────────────────────────────────
 // Color only ever means tier. Athlete data is white. The ladder runs
@@ -270,8 +271,8 @@ function DistributionSvg({ percKey, athleteValue, athletePct, delay, percentileD
         <Svg width={CHART_W} height={CHART_H} viewBox={`0 0 ${CHART_W} ${CHART_H}`}>
           <Defs>
             <LinearGradient id={`df-${percKey}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={color} stopOpacity="0.50" />
-              <Stop offset="1" stopColor={color} stopOpacity="0.08" />
+              <Stop offset="0" stopColor={glowColor(color)} stopOpacity={glowOpacity(color, 0.50)} />
+              <Stop offset="1" stopColor={glowColor(color)} stopOpacity={glowOpacity(color, 0.08)} />
             </LinearGradient>
           </Defs>
           <Path d={path} fill={`url(#df-${percKey})`} stroke="rgba(255,255,255,0.25)" strokeWidth="1.5" />
@@ -316,14 +317,14 @@ function GroupTile({ title, score, metrics, active, onPress }: {
       ]}
     >
       <Gradient
-        colors={[`${color}${active ? '57' : '38'}`, `${color}0D`, 'rgba(255,255,255,0.02)']}
+        colors={[softFill(color, active ? '57' : '38'), softFill(color, '0D'), 'rgba(255,255,255,0.02)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.65, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
       {/* top sheen — the thing that makes a flat tile read as a raised button */}
       <View
-        style={[styles.tileSheen, { backgroundColor: active ? `${color}80` : 'rgba(255,255,255,0.12)' }]}
+        style={[styles.tileSheen, { backgroundColor: active ? softFill(color, '80') : 'rgba(255,255,255,0.12)' }]}
         pointerEvents="none"
       />
 
@@ -378,7 +379,7 @@ function MetricDetailModal({ metric, visible, onClose, percentileData }: {
 
             {/* Zone + scoring type */}
             <View style={modalStyles.tagRow}>
-              <View style={[modalStyles.tag, { borderColor: `${color}40` }]}>
+              <View style={[modalStyles.tag, { borderColor: softStroke(color, '40') }]}>
                 <View style={[modalStyles.tagDot, { backgroundColor: color }]} />
                 <Text style={[modalStyles.tagText, { color }]}>{zone}</Text>
               </View>
@@ -426,11 +427,11 @@ function MetricDetailModal({ metric, visible, onClose, percentileData }: {
               )}
               {industry && (
                 <View style={modalStyles.valueCell}>
-                  <Text style={[modalStyles.valueCellLabel, { color: 'rgba(251,191,36,0.6)' }]}>INDUSTRY</Text>
+                  <Text style={[modalStyles.valueCellLabel, { color: '#fbbf24' }]}>INDUSTRY</Text>
                   <Text style={[modalStyles.valueCellNumber, { color: 'rgba(251,191,36,0.7)' }]}>
                     {industry.value}
                   </Text>
-                  <Text style={[modalStyles.valueCellUnit, { color: 'rgba(251,191,36,0.4)' }]}>{metric.unit}</Text>
+                  <Text style={[modalStyles.valueCellUnit, { color: '#fbbf24' }]}>{metric.unit}</Text>
                 </View>
               )}
             </View>
@@ -590,14 +591,14 @@ export default function PercentileBreakdown({ scalarMetrics, percentileData, vel
     <View style={styles.container}>
       {/* Ambient wash, tinted by the composite's tier */}
       <Gradient
-        colors={[`${overallColor}1C`, 'transparent']}
+        colors={[softFill(overallColor, '1C'), 'transparent']}
         style={styles.ambient}
         pointerEvents="none"
       />
 
       {/* ── Tier badge + cohort line ── */}
       <View style={styles.zoneHeader}>
-        <View style={[styles.zoneBadge, { backgroundColor: `${overallColor}1F` }]}>
+        <View style={[styles.zoneBadge, { backgroundColor: softFill(overallColor, '1F') }]}>
           <Text style={[styles.zoneBadgeText, { color: overallColor }]}>
             {zoneLabel(overallScore)}
           </Text>
@@ -663,7 +664,7 @@ export default function PercentileBreakdown({ scalarMetrics, percentileData, vel
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateX: slideX }] }}>
         <View style={styles.groupHeader}>
           <Text style={styles.groupTitle}>{GROUPS[activeGroup].title}</Text>
-          <View style={[styles.groupPercentileBadge, { borderColor: `${activeColor}30` }]}>
+          <View style={[styles.groupPercentileBadge, { borderColor: softStroke(activeColor, '30') }]}>
             <Text style={[styles.groupPercentileLabel, { color: activeColor }]}>P</Text>
             <Text style={[styles.groupPercentileValue, { color: activeColor }]}>{Math.round(activeAvg)}</Text>
           </View>

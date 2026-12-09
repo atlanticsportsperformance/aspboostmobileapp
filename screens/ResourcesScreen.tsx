@@ -20,6 +20,8 @@ import YoutubePlayer from 'react-native-youtube-iframe';
 import { supabase } from '../lib/supabase';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
 import { useAthlete } from '../contexts/AthleteContext';
+import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+import { softFill } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -94,6 +96,7 @@ export default function ResourcesScreen({ navigation, route }: any) {
 
   // FAB state and data presence
   const [fabOpen, setFabOpen] = useState(false);
+  const { tabsActive } = useAthleteTabs();
   const [hasHittingData, setHasHittingData] = useState(false);
   const [hasPitchingData, setHasPitchingData] = useState(false);
   const [hasArmCareData, setHasArmCareData] = useState(false);
@@ -426,7 +429,7 @@ export default function ResourcesScreen({ navigation, route }: any) {
 
             {/* Category badge */}
             {resource.category && (
-              <View style={[styles.categoryBadge, { backgroundColor: getCategoryColor(resource.category) + '20' }]}>
+              <View style={[styles.categoryBadge, { backgroundColor: softFill(getCategoryColor(resource.category), '20') }]}>
                 <Text style={[styles.categoryBadgeText, { color: getCategoryColor(resource.category) }]}>
                   {resource.category}
                 </Text>
@@ -823,7 +826,8 @@ export default function ResourcesScreen({ navigation, route }: any) {
       </ScrollView>
 
       {/* FAB Button - Dynamic based on athlete data (matching DashboardScreen exactly) */}
-      <View style={styles.fabContainer}>
+      {/* Athletes use the floating tab bar (App.tsx) instead of this button. */}
+      <View style={[styles.fabContainer, tabsActive && { display: 'none' }]}>
         {/* Notification Badge on FAB */}
         {unreadMessagesCount > 0 && !fabOpen && (
           <View style={styles.fabNotificationBadge}>

@@ -24,6 +24,7 @@ import Svg, {
   G,
 } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
+import { softStroke } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -1366,7 +1367,7 @@ function SquaredUpChart({ data }: { data: SquaredUpDataPoint[] }) {
                   y1={padding.top}
                   x2={xScale(selectedPoint)}
                   y2={chartHeight - padding.bottom}
-                  stroke={`${tooltipColor}50`}
+                  stroke={softStroke(tooltipColor, '50')}
                   strokeDasharray="4,4"
                 />
                 <Rect
@@ -1375,7 +1376,7 @@ function SquaredUpChart({ data }: { data: SquaredUpDataPoint[] }) {
                   width={80}
                   height={60}
                   fill="rgba(0,0,0,0.9)"
-                  stroke={`${tooltipColor}80`}
+                  stroke={softStroke(tooltipColor, '80')}
                   strokeWidth={1}
                   rx={4}
                 />
@@ -1614,7 +1615,7 @@ function SmashFactorChart({ data }: { data: SquaredUpDataPoint[] }) {
                   y1={padding.top}
                   x2={xScale(selectedPoint)}
                   y2={chartHeight - padding.bottom}
-                  stroke={`${tooltipColor}50`}
+                  stroke={softStroke(tooltipColor, '50')}
                   strokeDasharray="4,4"
                 />
                 <Rect
@@ -1623,7 +1624,7 @@ function SmashFactorChart({ data }: { data: SquaredUpDataPoint[] }) {
                   width={80}
                   height={45}
                   fill="rgba(0,0,0,0.9)"
-                  stroke={`${tooltipColor}80`}
+                  stroke={softStroke(tooltipColor, '80')}
                   strokeWidth={1}
                   rx={4}
                 />

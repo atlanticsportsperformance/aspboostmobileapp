@@ -12,6 +12,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated, Easing } from 'react-native';
 import { useInView } from '../../../hooks/useInView';
 import { LEVELS, type Level, type Pcts, percentileFor } from '../../../lib/norms';
+import { softStroke } from '../../../lib/warmSafe';
 
 export type LadderMetric = {
   label: string;
@@ -108,7 +109,7 @@ function Row({ metric, level, delay, active }: { metric: LadderMetric; level: Le
         {[0, 1, 2, 3].map((i) => (
           <View
             key={i}
-            style={[styles.seg4, { backgroundColor: tier && i <= tierIdx ? `${tier.hex}55` : 'rgba(255,255,255,0.06)' }]}
+            style={[styles.seg4, { backgroundColor: tier && i <= tierIdx ? softStroke(tier.hex, '55') : 'rgba(255,255,255,0.06)' }]}
           />
         ))}
         {pct != null && <Animated.View style={[styles.marker, { left }]} />}

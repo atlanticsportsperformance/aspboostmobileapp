@@ -969,7 +969,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderRadius: 10,
-    borderColor: 'rgba(248,113,113,0.3)',
+    borderColor: '#f87171',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

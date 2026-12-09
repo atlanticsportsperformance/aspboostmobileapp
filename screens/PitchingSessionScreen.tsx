@@ -28,6 +28,7 @@ import { normalizePitchType, PITCH_COLORS } from '../components/pitching/pitchCo
 import { PitchPaths3D } from '../components/dashboard/feed/three/PitchPaths3D';
 import { EveryPitchTable } from '../components/pitching/EveryPitchTable';
 import { TmVideoPlayer, TM_NOT_FILMED, tmClipsOf, useClipSet, type TmPlayerPitch } from '../components/pitching/TmVideoPlayer';
+import { glowColor, glowOpacity } from '../lib/warmSafe';
 
 const { width: screenWidth } = Dimensions.get('window');
 const ACCENT = STEEL.force;
@@ -589,8 +590,8 @@ function MovementChart({ pitches, mode, onTap }: { pitches: Pitch[]; mode: 'all'
             {groups.map((g) => (
               <RadialGradient key={g.type} id={`mv-${g.type}`} cx="50%" cy="50%">
                 <Stop offset="0%" stopColor={g.color} stopOpacity={0.7} />
-                <Stop offset="60%" stopColor={g.color} stopOpacity={0.2} />
-                <Stop offset="100%" stopColor={g.color} stopOpacity={0} />
+                <Stop offset="60%" stopColor={glowColor(g.color)} stopOpacity={glowOpacity(g.color, 0.2)} />
+                <Stop offset="100%" stopColor={glowColor(g.color)} stopOpacity={glowOpacity(g.color, 0)} />
               </RadialGradient>
             ))}
           </Defs>

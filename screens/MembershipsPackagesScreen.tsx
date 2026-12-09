@@ -1848,7 +1848,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                 return (
                   <TouchableOpacity
                     key={term.optionId ?? 'monthly'}
-                    style={[styles.termBox, on && { borderColor: accent, backgroundColor: isRemoteTab ? '#221609' : '#0E1B22' }]}
+                    style={[styles.termBox, on && { borderColor: accent, backgroundColor: isRemoteTab ? 'rgba(255,255,255,0.05)' : '#0E1B22' }]}
                     onPress={() =>
                       setSelectedTermByPlan((prev) => ({ ...prev, [panelPlan.id]: term.optionId }))
                     }
@@ -2001,7 +2001,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 
                         // Determine card border color based on status (keep athlete color on left)
                         const cardBorderColor = isScheduledForCancel
-                          ? 'rgba(239, 68, 68, 0.3)'
+                          ? '#ef4444'
                           : 'rgba(255,255,255,0.1)';
 
                         // Determine icon colors based on status
@@ -2238,7 +2238,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 
                       // Determine card border color based on status
                       const cardBorderColor = isScheduledForCancel
-                        ? 'rgba(239, 68, 68, 0.3)'
+                        ? '#ef4444'
                         : 'rgba(255,255,255,0.1)';
 
                       // Determine icon colors based on status
@@ -3502,7 +3502,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   featuredPlanRemote: {
-    borderColor: 'rgba(245,169,107,0.5)',
+    borderColor: '#f5a96b',
   },
   featuredHead: {
     paddingHorizontal: 18,
@@ -3879,7 +3879,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(239, 68, 68, 0.2)',
+    borderTopColor: '#ef4444',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -4739,15 +4739,15 @@ const styles = StyleSheet.create({
     padding: 16,
     margin: 20,
     marginBottom: 0,
-    backgroundColor: 'rgba(234, 179, 8, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(234, 179, 8, 0.3)',
+    borderColor: '#eab308',
     gap: 12,
   },
   managementModalWarningRed: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderColor: '#ef4444',
   },
   managementModalWarningText: {
     flex: 1,

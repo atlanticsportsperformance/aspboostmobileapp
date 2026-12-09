@@ -374,7 +374,7 @@ export default function ArmCareCard({ data, maxVelocity, isActive = true }: ArmC
                     colors={
                       latest.arm_score >= pr.arm_score
                         ? ['#000000', '#065f46', '#059669', '#10b981']
-                        : ['#000000', '#7f1d1d', '#991b1b', '#dc2626']
+                        : ['#dc2626', '#ef4444', '#f87171']
                     }
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}

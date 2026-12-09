@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
   },
-  avatarAlert: { backgroundColor: 'rgba(239,68,68,0.10)', borderColor: 'rgba(239,68,68,0.28)' },
+  avatarAlert: { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#ef4444' },
   avatarTxt: { color: '#9CA3AF', fontWeight: '700', fontSize: 12 },
   avatarTxtAlert: { color: '#F87171' },
   rowMain: { flex: 1, minWidth: 0 },

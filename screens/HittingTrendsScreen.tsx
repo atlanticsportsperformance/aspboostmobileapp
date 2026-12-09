@@ -36,6 +36,7 @@ import {
   type TimeRange,
 } from '../components/hitting/steel';
 import { BAT_SPEED_NORMS, percentileFor, normalizePlayLevel, type Level } from '../lib/norms';
+import { glowColor, glowOpacity, softStroke } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -521,7 +522,7 @@ function Tooltip({ x, y, value, label, date, color, chartWidth }: { x: number; y
   const left = Math.max(4, Math.min(x - tooltipWidth / 2, chartWidth - tooltipWidth - 4));
   const top = Math.max(0, y - tooltipHeight - 12);
   return (
-    <View pointerEvents="none" style={[styles.tooltip, { left, top, borderColor: color + '66' }]}>
+    <View pointerEvents="none" style={[styles.tooltip, { left, top, borderColor: softStroke(color, '66') }]}>
       <Text style={[styles.tooltipValue, { color }]}>{value}</Text>
       <Text style={styles.tooltipLabel}>{label}</Text>
       <Text style={styles.tooltipDate}>{date}</Text>
@@ -601,8 +602,8 @@ function TrendChart({
         <Defs>
           {series.filter((s) => s.area).map((s) => (
             <SvgLinearGradient key={s.key} id={`area-${s.key}`} x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor={s.color} stopOpacity="0.28" />
-              <Stop offset="100%" stopColor={s.color} stopOpacity="0.01" />
+              <Stop offset="0%" stopColor={glowColor(s.color)} stopOpacity={glowOpacity(s.color, 0.28)} />
+              <Stop offset="100%" stopColor={glowColor(s.color)} stopOpacity={glowOpacity(s.color, 0.01)} />
             </SvgLinearGradient>
           ))}
         </Defs>

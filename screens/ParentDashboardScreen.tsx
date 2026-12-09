@@ -24,7 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAthlete } from '../contexts/AthleteContext';
 import { useAuth } from '../contexts/AuthContext';
-import AnimatedLoading from '../components/AnimatedLoading';
+import LogoLoader from '../components/LogoLoader';
 import AthletePickerModal from '../components/AthletePickerModal';
 import FABMenu from '../components/FABMenu';
 import UpcomingEventsCard from '../components/dashboard/UpcomingEventsCard';
@@ -36,6 +36,7 @@ import { UpcomingPreview } from '../components/dashboard/feed/UpcomingPreview';
 import { DataFeed } from '../components/dashboard/feed/DataFeed';
 import { cancelBooking } from '../lib/bookingApi';
 import { visibleRoutineExercises, previewExerciseName } from '../lib/workoutPreview';
+import { softFill } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH - 16;
@@ -185,7 +186,7 @@ interface PitchingData {
 
 const CATEGORY_COLORS: { [key: string]: { bg: string; text: string; dot: string; button: string; label: string } } = {
   hitting: {
-    bg: '#7f1d1d',
+    bg: '#1a1a1a',
     text: '#fca5a5',
     dot: '#ef4444',
     button: '#dc2626',
@@ -1498,7 +1499,7 @@ export default function ParentDashboardScreen({ navigation }: any) {
 
   if (loading || contextLoading) {
     return (
-      <AnimatedLoading />
+      <LogoLoader />
     );
   }
 
@@ -1973,7 +1974,7 @@ export default function ParentDashboardScreen({ navigation }: any) {
                           key={idx}
                           style={[
                             styles.bookingCard,
-                            { borderLeftColor: categoryColor, backgroundColor: `${categoryColor}15` },
+                            { borderLeftColor: categoryColor, backgroundColor: softFill(categoryColor, '15') },
                             passed && styles.bookingCardPassed
                           ]}
                           onPress={() => !passed && openCancelModal(booking)}
@@ -2887,7 +2888,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2911,13 +2912,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   cancelModalInfoBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 16,
     width: '100%',
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.2)',
+    borderColor: '#ef4444',
   },
   cancelModalInfoText: {
     fontSize: 13,

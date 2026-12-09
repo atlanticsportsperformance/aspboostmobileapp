@@ -46,6 +46,7 @@ import {
   totalStrengthZone,
   type Zone,
 } from '../lib/armcare/zones';
+import { softFill, softStroke } from '../lib/warmSafe';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Types
@@ -544,7 +545,7 @@ function SvrTabContent({ latest }: { latest: SessionRow }) {
   return (
     <View style={styles.tabContent}>
       <Text style={styles.tabSectionTitle}>Strength Velocity Ratio</Text>
-      <View style={[styles.svrBox, { borderColor: `${color}55` }]}>
+      <View style={[styles.svrBox, { borderColor: softStroke(color, '55') }]}>
         <Text style={[styles.svrValue, { color }]}>
           {svr != null ? svr.toFixed(2) : '—'}
         </Text>
@@ -630,7 +631,7 @@ function ArmStrengthTabContent({ latest }: { latest: SessionRow }) {
             <View
               style={[
                 styles.strengthRowBadge,
-                { borderColor: `${color}88`, backgroundColor: `${color}1f` },
+                { borderColor: softStroke(color, '88'), backgroundColor: softFill(color, '1f') },
               ]}
             >
               <Text style={[styles.strengthRowBadgeText, { color }]}>
@@ -653,7 +654,7 @@ function ArmStrengthTabContent({ latest }: { latest: SessionRow }) {
             <View
               style={[
                 styles.strengthRowBadge,
-                { borderColor: `${color}88`, backgroundColor: `${color}1f` },
+                { borderColor: softStroke(color, '88'), backgroundColor: softFill(color, '1f') },
               ]}
             >
               <Text style={[styles.strengthRowBadgeText, { color }]}>
@@ -702,11 +703,11 @@ function ShoulderBalanceTabContent({ latest }: { latest: SessionRow }) {
 
       <View style={styles.balanceBarWrap}>
         {/* Color bands */}
-        <View style={[styles.balanceBand, { left: '0%', width: '20%', backgroundColor: 'rgba(248,113,113,0.55)' }]} />
-        <View style={[styles.balanceBand, { left: '20%', width: '15%', backgroundColor: 'rgba(251,191,36,0.55)' }]} />
-        <View style={[styles.balanceBand, { left: '35%', width: '20%', backgroundColor: 'rgba(52,211,153,0.55)' }]} />
-        <View style={[styles.balanceBand, { left: '55%', width: '15%', backgroundColor: 'rgba(251,191,36,0.55)' }]} />
-        <View style={[styles.balanceBand, { left: '70%', width: '30%', backgroundColor: 'rgba(248,113,113,0.55)' }]} />
+        <View style={[styles.balanceBand, { left: '0%', width: '20%', backgroundColor: '#f87171' }]} />
+        <View style={[styles.balanceBand, { left: '20%', width: '15%', backgroundColor: '#fbbf24' }]} />
+        <View style={[styles.balanceBand, { left: '35%', width: '20%', backgroundColor: '#34d399' }]} />
+        <View style={[styles.balanceBand, { left: '55%', width: '15%', backgroundColor: '#fbbf24' }]} />
+        <View style={[styles.balanceBand, { left: '70%', width: '30%', backgroundColor: '#f87171' }]} />
 
         {/* Threshold tick labels */}
         <View style={[styles.balanceTickLabel, { left: '20%' }]}>
@@ -741,7 +742,7 @@ function ShoulderBalanceTabContent({ latest }: { latest: SessionRow }) {
         <View
           style={[
             styles.balanceVerdictPill,
-            { borderColor: `${verdictColor}55`, backgroundColor: `${verdictColor}1f` },
+            { borderColor: softStroke(verdictColor, '55'), backgroundColor: softFill(verdictColor, '1f') },
           ]}
         >
           <Text style={[styles.balanceVerdictText, { color: verdictColor }]}>
@@ -964,7 +965,7 @@ function CanIThrowCard({
                 <View
                   style={[
                     styles.canThrowRecPctPill,
-                    { borderColor: `${tone}66`, backgroundColor: `${tone}1f` },
+                    { borderColor: softStroke(tone, '66'), backgroundColor: softFill(tone, '1f') },
                   ]}
                 >
                   <Text style={[styles.canThrowRecPctText, { color: tone }]}>
@@ -1439,7 +1440,7 @@ function ZonePill({ zone, small = false }: { zone: Zone; small?: boolean }) {
       style={[
         styles.zonePill,
         small && styles.zonePillSmall,
-        { borderColor: `${color}55`, backgroundColor: `${color}1f` },
+        { borderColor: softStroke(color, '55'), backgroundColor: softFill(color, '1f') },
       ]}
     >
       <Text style={[styles.zonePillText, { color }]}>{labels[zone]}</Text>
@@ -1453,7 +1454,7 @@ function DeltaPill({ pct }: { pct: number }) {
     <View
       style={[
         styles.deltaPill,
-        { borderColor: `${color}55`, backgroundColor: `${color}1f` },
+        { borderColor: softStroke(color, '55'), backgroundColor: softFill(color, '1f') },
       ]}
     >
       <Ionicons

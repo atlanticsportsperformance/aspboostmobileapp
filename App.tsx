@@ -1,7 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import './global.css';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, Image, StyleSheet, Animated, Text, TextInput } from 'react-native';
+import { View, StyleSheet, Text, TextInput } from 'react-native';
 
 // Disable font scaling completely to prevent iOS accessibility large fonts from breaking layouts.
 Text.defaultProps = Text.defaultProps || {};
@@ -19,10 +19,13 @@ TextInput.defaultProps.allowFontScaling = false;
 
 import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { AthleteProvider } from './contexts/AthleteContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AthleteTabsProvider, useAthleteTabs } from './contexts/AthleteTabsContext';
+import AthleteTabBar, { ATHLETE_TAB_ROUTES, athleteTabBarSpace } from './components/AthleteTabBar';
+import LaunchSplash from './components/LaunchSplash';
 import {
   setupNotificationListeners,
   getLastNotificationResponse,
@@ -30,7 +33,7 @@ import {
   setupPushNotifications,
 } from './lib/pushNotifications';
 
-// Keep the splash screen visible while we fetch resources
+// Keep the native splash up until the launch clip's first frame (LaunchSplash hides it).
 SplashScreen.preventAutoHideAsync();
 
 // Entry screens stay eagerly imported (shown immediately on launch / after auth).
@@ -59,10 +62,24 @@ function AppContent() {
   // Logger outbox: sync queued sets on start / foreground, app-wide.
   useOutboxForegroundSync(!!session);
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
+  // Launch animation: fresh launch only, never shown again this session.
   const [showSplash, setShowSplash] = useState(true);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
-  const splashHiddenOnce = useRef(false);
   const [navReady, setNavReady] = useState(false);
+  // Root-stack route names + the focused one, for the athlete tab bar.
+  const [stackRoutes, setStackRoutes] = useState<{ names: string[]; current: string }>({ names: [], current: '' });
+  const trackRoutes = useCallback(() => {
+    const st = navigationRef.current?.getRootState();
+    if (!st) return;
+    const names = st.routes.map((r) => r.name);
+    const current = st.routes[st.index]?.name ?? '';
+    setStackRoutes((prev) =>
+      prev.current === current && prev.names.join('|') === names.join('|') ? prev : { names, current },
+    );
+  }, []);
+  useEffect(() => {
+    if (!navReady || !navigationRef.current) return;
+    return navigationRef.current.addListener('state', trackRoutes);
+  }, [navReady, trackRoutes]);
 
   // Rack mode: this iPad's stored rack id (rack_device_v1). undefined = not read yet.
   const [rackDevice, setRackDevice] = useState<RackDevice | null | undefined>(undefined);
@@ -93,11 +110,6 @@ function AppContent() {
     if (!nav || isRackRoute(nav.getCurrentRoute()?.name)) return;
     nav.reset({ index: 0, routes: [{ name: 'RackMode' }] });
   }, [session, navReady, rolesResolved, isStaff, rackDevice]);
-
-  // Hide native splash screen on mount
-  useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
 
   // A notification tap that arrives before auth has resolved (the cold-start
   // replay below fires on a 500ms timer, which routinely beats session
@@ -204,20 +216,16 @@ function AppContent() {
     }
   }, [session]);
 
-  // Hide splash ONCE when auth first finishes. Never show it again.
-  useEffect(() => {
-    if (!initializing && !splashHiddenOnce.current && showSplash) {
-      splashHiddenOnce.current = true;
-      console.log('[App] Auth done, hiding splash (first time only)');
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }).start(() => {
-        setShowSplash(false);
-      });
-    }
-  }, [initializing, showSplash]);
+  // Athlete accounts only: their stack is rooted at Dashboard (parents at ParentDashboard,
+  // staff at CoachDashboard/CoachOverview), so the same data screens opened by a parent
+  // or coach never get the bar. The role check also covers a stale Dashboard left under
+  // Login after an athlete signs out and a coach/parent signs in on the same phone.
+  const athleteTabsShown =
+    !!session && rolesResolved && !isStaff && !isParentAccount && stackRoutes.names.includes('Dashboard');
+  const showAthleteTabBar = navReady && athleteTabsShown && ATHLETE_TAB_ROUTES.has(stackRoutes.current);
+  const bottomInset = initialWindowMetrics?.insets.bottom ?? 0;
+  const { setTabsActive } = useAthleteTabs();
+  useEffect(() => setTabsActive(athleteTabsShown), [athleteTabsShown, setTabsActive]);
 
   return (
     <View style={styles.container}>
@@ -227,15 +235,20 @@ function AppContent() {
           onReady={() => {
             setNavReady(true);
             syncOrientationForRoute(navigationRef.current?.getCurrentRoute()?.name);
+            trackRoutes();
           }}
           onStateChange={() => syncOrientationForRoute(navigationRef.current?.getCurrentRoute()?.name)}
         >
           <StatusBar style="light" />
           <Stack.Navigator
-            screenOptions={{
+            screenOptions={({ route }) => ({
               headerShown: false,
-              contentStyle: { backgroundColor: '#0A0A0A' },
-            }}
+              contentStyle: {
+                backgroundColor: '#0A0A0A',
+                // Leave room for the floating athlete tab bar on the screens that show it.
+                paddingBottom: athleteTabsShown && ATHLETE_TAB_ROUTES.has(route.name) ? athleteTabBarSpace(bottomInset) : 0,
+              },
+            })}
             initialRouteName="Loading"
           >
             {/* Eager entry screens */}
@@ -287,21 +300,14 @@ function AppContent() {
             <Stack.Screen name="RackMode" options={{ gestureEnabled: false }} getComponent={() => require('./screens/rack/RackModeScreen').default} />
             <Stack.Screen name="RackPinExit" getComponent={() => require('./screens/rack/RackPinExit').default} />
           </Stack.Navigator>
+          {showAthleteTabBar && (
+            <AthleteTabBar navigationRef={navigationRef} currentRoute={stackRoutes.current} bottomInset={bottomInset} />
+          )}
         </NavigationContainer>
       </SafeAreaProvider>
 
-      {/* Custom splash screen overlay - only shown on initial app open */}
-      {showSplash && (
-        <Animated.View style={[styles.splashOverlay, { opacity: fadeAnim }]}>
-          <View style={styles.splashContainer}>
-            <Image
-              source={require('./assets/splash-logo.png')}
-              style={styles.splashLogo}
-              resizeMode="contain"
-            />
-          </View>
-        </Animated.View>
-      )}
+      {/* Launch animation - only on a fresh app open; hands off once auth has resolved */}
+      {showSplash && <LaunchSplash ready={!initializing} onDone={() => setShowSplash(false)} />}
     </View>
   );
 }
@@ -310,7 +316,9 @@ export default function App() {
   return (
     <AuthProvider>
       <AthleteProvider>
-        <AppContent />
+        <AthleteTabsProvider>
+          <AppContent />
+        </AthleteTabsProvider>
       </AthleteProvider>
     </AuthProvider>
   );
@@ -320,19 +328,5 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#0A0A0A',
-  },
-  splashOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 999,
-  },
-  splashContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#0A0A0A',
-  },
-  splashLogo: {
-    width: 200,
-    height: 200,
   },
 });

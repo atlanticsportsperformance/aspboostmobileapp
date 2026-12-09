@@ -47,6 +47,7 @@ import {
   type TimeRange,
 } from '../components/hitting/steel';
 import { BallField3D, type BattedBall } from '../components/hitting/BallField3D';
+import { glowColor, glowOpacity } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_W = SCREEN_WIDTH - 32;
@@ -752,8 +753,8 @@ function TrendChart({
           <Defs>
             {pts.filter((p) => p.s.fill).map(({ s }) => (
               <SvgLinearGradient key={s.key} id={gradId(s.key)} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={s.color} stopOpacity={0.22} />
-                <Stop offset="1" stopColor={s.color} stopOpacity={0} />
+                <Stop offset="0" stopColor={glowColor(s.color)} stopOpacity={glowOpacity(s.color, 0.22)} />
+                <Stop offset="1" stopColor={glowColor(s.color)} stopOpacity={glowOpacity(s.color, 0)} />
               </SvgLinearGradient>
             ))}
           </Defs>

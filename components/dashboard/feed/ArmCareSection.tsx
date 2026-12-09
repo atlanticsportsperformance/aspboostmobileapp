@@ -17,6 +17,7 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import Svg, { Path, Circle as SvgCircle } from 'react-native-svg';
 import { useInView } from '../../../hooks/useInView';
 import { peakZone, ZONE_COLORS, type Zone } from '../../../lib/armcare/zones';
+import { glowColor, glowOpacity, softFill, softStroke } from '../../../lib/warmSafe';
 
 interface ArmCareShape {
   pr: { arm_score: number; date: string };
@@ -256,7 +257,7 @@ function ArmScoreArc({
         <Path d={arcPath(1)} stroke="rgba(255,255,255,0.07)" strokeWidth={STROKE} fill="none" strokeLinecap="round" />
         {frac > 0 && (
           <>
-            <Path d={arcPath(frac)} stroke={zone.hex} strokeOpacity={0.25} strokeWidth={STROKE + 8} fill="none" strokeLinecap="round" />
+            <Path d={arcPath(frac)} stroke={glowColor(zone.hex)} strokeOpacity={glowOpacity(zone.hex, 0.25)} strokeWidth={STROKE + 8} fill="none" strokeLinecap="round" />
             <Path d={arcPath(frac)} stroke={zone.hex} strokeWidth={STROKE} fill="none" strokeLinecap="round" />
           </>
         )}
@@ -266,7 +267,7 @@ function ArmScoreArc({
         <Text style={arcStyles.label}>ARMSCORE</Text>
         <Text style={[arcStyles.number, { color: zone.hex }]}>{(score * k).toFixed(1)}</Text>
         <View style={arcStyles.metaRow}>
-          <View style={[styles.zonePill, { borderColor: `${zone.hex}55`, backgroundColor: `${zone.hex}1A` }]}>
+          <View style={[styles.zonePill, { borderColor: softStroke(zone.hex, '55'), backgroundColor: softFill(zone.hex, '1A') }]}>
             <Text style={[styles.zoneText, { color: zone.hex }]}>{zone.label}</Text>
           </View>
           <Text style={arcStyles.meta}>

@@ -41,8 +41,8 @@ const PITCH_COLORS: Record<string, string> = {
   'SI': '#E86A33',
   'FT': '#E86A33',
   // Cutter - Brown
-  'Cutter': '#8B4513',
-  'FC': '#8B4513',
+  'Cutter': '#f472b6',
+  'FC': '#f472b6',
   // Curveball - Blue
   'Curveball': '#79b6ce',
   'CB': '#79b6ce',
@@ -379,7 +379,7 @@ export default function PitchingCard({ data, isActive = true }: PitchingCardProp
                         colors={
                           latest.max_velo >= prs.max_velo.value
                             ? ['#000000', '#065f46', '#059669', '#10b981']
-                            : ['#000000', '#7f1d1d', '#991b1b', '#dc2626']
+                            : ['#dc2626', '#ef4444', '#f87171']
                         }
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}

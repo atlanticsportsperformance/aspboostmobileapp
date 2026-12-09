@@ -26,6 +26,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { useInView } from '../../../hooks/useInView';
+import { softFill, softStroke } from '../../../lib/warmSafe';
 
 interface MetricEntry {
   name: string;
@@ -159,7 +160,7 @@ export function ForceProfileSection({
           </View>
         </View>
         <View style={styles.topRight}>
-          <View style={[styles.tierPill, { backgroundColor: `${tier.hex}1A`, borderColor: `${tier.hex}55` }]}>
+          <View style={[styles.tierPill, { backgroundColor: softFill(tier.hex, '1A'), borderColor: softStroke(tier.hex, '55') }]}>
             <Text style={[styles.tierPillText, { color: tier.hex }]}>{tier.label}</Text>
           </View>
           <Text style={styles.scoreFootnote}>{tested} of 6 tested</Text>

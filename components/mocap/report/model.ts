@@ -53,7 +53,7 @@ export const ZONES: Record<'elite' | 'proficient' | 'developing' | 'foundation',
   elite: { key: 'elite', label: 'ELITE', color: '#22D3EE', bg: 'rgba(34,211,238,0.10)', note: 'Elite · top quarter at this level' },
   proficient: { key: 'proficient', label: 'PROFICIENT', color: '#22C55E', bg: 'rgba(34,197,94,0.10)', note: 'Proficient · above the median' },
   developing: { key: 'developing', label: 'DEVELOPING', color: '#A6ABB5', bg: 'rgba(166,171,181,0.10)', note: 'Developing · below the median' },
-  foundation: { key: 'foundation', label: 'FOUNDATION', color: '#EF4444', bg: 'rgba(239,68,68,0.10)', note: 'Foundation · priority block' },
+  foundation: { key: 'foundation', label: 'FOUNDATION', color: '#EF4444', bg: 'rgba(255,255,255,0.05)', note: 'Foundation · priority block' },
 };
 export const NO_COHORT: Tier = { key: 'none', label: 'NO COHORT', color: '#4b5563', bg: 'rgba(75,85,99,0.15)', note: '' };
 export const LEGEND: [Tier, string][] = [

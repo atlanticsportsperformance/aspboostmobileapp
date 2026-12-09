@@ -26,6 +26,7 @@ import { fetchMocapSessions, type MocapPitch, type MocapSession } from '../lib/m
 import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { STEEL, fmt, Section, ScreenHeader, steelStyles } from '../components/hitting/steel';
+import { isWarm, softFill, softStroke } from '../lib/warmSafe';
 
 const ACCENT = STEEL.purple;
 const PAGE = 20;
@@ -440,7 +441,7 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
                       </Text>
                     </View>
                     {pitch?.r2_video_key ? (
-                      <View style={[styles.clipPill, { borderColor: meta.accent + '59', backgroundColor: meta.accent + '14' }]}>
+                      <View style={[styles.clipPill, { borderColor: softStroke(meta.accent, '59'), backgroundColor: softFill(meta.accent, '14') }]}>
                         <Text style={[styles.clipText, { color: meta.accent }]}>▶ VIDEO</Text>
                       </View>
                     ) : null}
@@ -504,7 +505,7 @@ function Chip({ label, count, active, accent, onPress }: { label: string; count:
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && styles.chipOn, active && accent ? { borderColor: accent + '66' } : null]}
+      style={[styles.chip, active && styles.chipOn, active && accent ? { borderColor: softStroke(accent, '66') } : null]}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
     >
@@ -530,7 +531,7 @@ function Ring({ color, children }: { color: string; children: React.ReactNode })
           cy={RING / 2}
           r={RING_R}
           stroke={color}
-          strokeOpacity={0.35}
+          strokeOpacity={isWarm(color) ? 1 : 0.35}
           strokeWidth={7}
           fill="none"
           strokeDasharray={`${RING_C} ${RING_C}`}

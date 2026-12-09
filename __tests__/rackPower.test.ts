@@ -203,6 +203,6 @@ describe('no gold anywhere in the new rack UI', () => {
     // Only the restraint palette in the new sheets.
     const M = read('components/rack/MoveSetSheet.tsx') + read('components/rack/RemoveRepSheet.tsx') + read('components/rack/BarWeightSheet.tsx');
     expect(M).toContain('ALL_MODAL_ORIENTATIONS');
-    expect(read('components/rack/RemoveRepSheet.tsx')).toContain("borderColor: 'rgba(229,83,75,0.5)'");
+    expect(read('components/rack/RemoveRepSheet.tsx')).toContain("borderColor: '#e5534b'");
   });
 });

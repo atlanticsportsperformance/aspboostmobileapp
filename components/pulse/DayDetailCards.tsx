@@ -24,6 +24,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { glowColor, glowOpacity, glowShadow, softFill, softStroke } from '../../lib/warmSafe';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -105,7 +106,7 @@ function AnimatedRing({
           width: size,
           height: size,
           borderRadius: size / 2,
-          shadowColor: hex,
+          shadowColor: glowShadow(hex),
           shadowOpacity: 0.35,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 0 },
@@ -118,8 +119,8 @@ function AnimatedRing({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={hex}
-          strokeOpacity={0.2}
+          stroke={glowColor(hex)}
+          strokeOpacity={glowOpacity(hex, 0.2)}
           strokeWidth={stroke}
         />
         <AnimatedCircle
@@ -177,7 +178,7 @@ export function WorkloadDaySection({
         }}
         style={({ pressed }) => [
           styles.card,
-          { borderColor: `${hex}33` },
+          { borderColor: softStroke(hex, '33') },
           pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
         ]}
       >
@@ -217,7 +218,7 @@ export function WorkloadDaySection({
                   styles.statusDot,
                   {
                     backgroundColor: status.hex,
-                    shadowColor: status.hex,
+                    shadowColor: glowShadow(status.hex),
                   },
                 ]}
               />
@@ -287,7 +288,7 @@ export function CombinedThrowingDayCard({
         <View style={combinedStyles.inner}>
           {/* Faint cyan-tinted wash for category identity. */}
           <LinearGradient
-            colors={[`${hex}14`, `${hex}05`, 'transparent']}
+            colors={[softFill(hex, '14'), softFill(hex, '05'), 'transparent']}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={StyleSheet.absoluteFillObject}

@@ -17,7 +17,7 @@ export const RACK_COLORS = {
   zone: '#9BDDFF',
   zoneBg: 'rgba(155,221,255,0.12)',
   slow: '#E5534B',
-  slowBg: 'rgba(229,83,75,0.14)',
+  slowBg: 'rgba(255,255,255,0.05)',
   fast: 'rgba(255,255,255,0.85)',
   fastBg: 'rgba(255,255,255,0.08)',
   partText: 'rgba(255,255,255,0.3)',

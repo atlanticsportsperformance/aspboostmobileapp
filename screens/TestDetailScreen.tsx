@@ -717,7 +717,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                 </View>
 
                 <View style={styles.zoneRow}>
-                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(252, 211, 77, 0.2)', borderColor: 'rgba(252, 211, 77, 0.3)' }]}>
+                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#fcd34d' }]}>
                     <Text style={[styles.zoneBadgeValue, { color: '#FCD34D' }]}>25+</Text>
                   </View>
                   <View style={styles.zoneInfo}>
@@ -727,7 +727,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                 </View>
 
                 <View style={styles.zoneRow}>
-                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: 'rgba(239, 68, 68, 0.3)' }]}>
+                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#ef4444' }]}>
                     <Text style={[styles.zoneBadgeValue, { color: '#EF4444' }]}>&lt;25</Text>
                   </View>
                   <View style={styles.zoneInfo}>
@@ -1022,7 +1022,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sampleSizeBadgeWeak: {
-    backgroundColor: 'rgba(252, 211, 77, 0.15)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   sampleSizeBadgeTextWeak: {
     color: '#FCD34D',

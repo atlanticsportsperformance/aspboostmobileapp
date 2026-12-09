@@ -1,0 +1,218 @@
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { CommonActions, type NavigationContainerRef } from '@react-navigation/native';
+import { FABSheet, type FABMenuItem } from './FABMenu';
+import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+
+/**
+ * Athlete tab bar: Home · Book · Data · Mocap · More.
+ * Mockup: docs/mockups/boost-ios-tabs.html (spec docs/superpowers/specs/2026-12-09-ios-tab-bar-design.md).
+ *
+ * It floats over the root stack instead of being a tab navigator, so every
+ * route name, push-notification target and back gesture stays as it was.
+ * A tab tap resets the stack to [Dashboard, target]; Dashboard keeps its key,
+ * so the home feed stays mounted and does not reload.
+ */
+
+/** Routes that show the bar (athlete stack only). Deeper screens hide it. */
+export const ATHLETE_TAB_ROUTES = new Set([
+  'Dashboard',
+  'Booking',
+  'MocapSessions',
+  'Performance',
+  'PitchingHub',
+  'PitchingPerformance',
+  'HittingPerformance',
+  'ForceProfile',
+  'Workload',
+  'ArmCareHub',
+  'Leaderboard',
+  'Resources',
+]);
+
+const DATA_ROUTES = new Set([
+  'Performance', 'PitchingHub', 'PitchingPerformance', 'PitchingSession', 'PitchingTrends',
+  'HittingPerformance', 'HittingSession', 'HittingTrends', 'BattedBallTrends', 'PairedDataTrends',
+  'ForceProfile', 'TestDetail',
+]);
+const MORE_ROUTES = new Set(['Messages', 'Workload', 'ArmCareHub', 'ArmCare', 'ArmCareWizard', 'Resources', 'Leaderboard']);
+
+/** Space a screen must leave at the bottom so the bar never covers it. */
+export function athleteTabBarSpace(bottomInset: number) {
+  return BAR_HEIGHT + barBottom(bottomInset) + 12;
+}
+
+const BAR_HEIGHT = 64;
+const barBottom = (bottomInset: number) => (bottomInset > 0 ? Math.max(bottomInset - 10, 12) : 12);
+
+type TabId = 'home' | 'book' | 'data' | 'mocap' | 'more';
+
+function tabForRoute(name: string): TabId {
+  if (name === 'Booking') return 'book';
+  if (name === 'MocapSessions' || name === 'MocapPitchDetail') return 'mocap';
+  if (DATA_ROUTES.has(name)) return 'data';
+  if (MORE_ROUTES.has(name)) return 'more';
+  return 'home';
+}
+
+export default function AthleteTabBar({
+  navigationRef,
+  currentRoute,
+  bottomInset,
+}: {
+  navigationRef: React.RefObject<NavigationContainerRef<any> | null>;
+  currentRoute: string;
+  bottomInset: number;
+}) {
+  const { info, openSettingsRef } = useAthleteTabs();
+  const [menu, setMenu] = useState<'data' | 'more' | null>(null);
+
+  /** Make `name` the screen right above Dashboard (or Dashboard itself). */
+  const goTab = (name: string, params?: object) => {
+    const nav = navigationRef.current;
+    if (!nav) return;
+    const state = nav.getRootState();
+    const homeIndex = state.routes.findIndex((r) => r.name === 'Dashboard');
+    if (homeIndex < 0) return;
+    const base = state.routes.slice(0, homeIndex + 1);
+    const routes = name === 'Dashboard' ? base : [...base, { name, params }];
+    const current = state.routes[state.index];
+    if (current.name === name && state.index === routes.length - 1) return;
+    nav.dispatch(CommonActions.reset({ index: routes.length - 1, routes } as any));
+  };
+
+  const { athleteId, userId } = info;
+
+  const dataItems: FABMenuItem[] = [
+    { id: 'performance', label: 'Performance', icon: 'stats-chart', onPress: () => goTab('Performance', { athleteId }) },
+    ...(info.hasPitchingData || info.hasArmCareData || info.isMember
+      ? [{ id: 'pitching', label: 'Pitching', icon: 'baseball', iconFamily: 'material-community' as const, onPress: () => goTab('PitchingHub', { athleteId }) }]
+      : []),
+    ...(info.hasHittingData
+      ? [{ id: 'hitting', label: 'Hitting', icon: 'baseball-bat', iconFamily: 'material-community' as const, onPress: () => goTab('HittingPerformance', { athleteId }) }]
+      : []),
+    ...(info.hasForceData
+      ? [{ id: 'forceprofile', label: 'Force Profile', icon: 'trending-up', onPress: () => goTab('ForceProfile', { athleteId }) }]
+      : []),
+  ];
+
+  const moreItems: FABMenuItem[] = [
+    { id: 'messages', label: 'Messages', icon: 'chatbubble', badge: info.unreadMessages, onPress: () => goTab('Messages') },
+    ...(info.isMember
+      ? [{ id: 'workload', label: 'Workload', icon: 'chart-bell-curve-cumulative', iconFamily: 'material-community' as const, onPress: () => goTab('Workload') }]
+      : []),
+    ...(info.hasArmCareData || info.isMember
+      ? [{ id: 'armcare', label: 'Arm Care', icon: 'arm-flex', iconFamily: 'material-community' as const, onPress: () => goTab('ArmCareHub', { athleteId }) }]
+      : []),
+    { id: 'resources', label: 'Notes/Resources', icon: 'document-text', badge: info.newResources, onPress: () => goTab('Resources', { athleteId, userId }) },
+    { id: 'leaderboard', label: 'Leaderboard', icon: 'trophy', onPress: () => goTab('Leaderboard') },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: 'settings',
+      onPress: () => {
+        goTab('Dashboard');
+        // Let the stack settle on Home before its settings sheet opens.
+        setTimeout(() => openSettingsRef.current?.(), 350);
+      },
+    },
+  ];
+
+  const moreBadge = info.unreadMessages + info.newResources;
+  const routeTab = tabForRoute(currentRoute);
+  const active: TabId = menu ?? routeTab;
+
+  const tabs: { id: TabId; label: string; on: string; off: string; onPress: () => void; badge?: number }[] = [
+    { id: 'home', label: 'Home', on: 'home', off: 'home-outline', onPress: () => goTab('Dashboard') },
+    { id: 'book', label: 'Book', on: 'calendar', off: 'calendar-outline', onPress: () => goTab('Booking') },
+    { id: 'data', label: 'Data', on: 'stats-chart', off: 'stats-chart-outline', onPress: () => setMenu('data') },
+    ...(info.hasMocapData
+      ? [{ id: 'mocap' as const, label: 'Mocap', on: 'body', off: 'body-outline', onPress: () => goTab('MocapSessions', { athleteId }) }]
+      : []),
+    { id: 'more', label: 'More', on: 'ellipsis-horizontal', off: 'ellipsis-horizontal', onPress: () => setMenu('more'), badge: moreBadge },
+  ];
+
+  // Hold the bar until Home has loaded the athlete, so no menu opens with an empty id.
+  if (!athleteId) return null;
+
+  return (
+    <>
+      <View style={[styles.bar, { bottom: barBottom(bottomInset) }]} accessibilityRole="tablist">
+        {tabs.map((t) => {
+          const isOn = t.id === active;
+          return (
+            <TouchableOpacity
+              key={t.id}
+              style={[styles.tab, isOn && styles.tabOn]}
+              onPress={t.onPress}
+              activeOpacity={0.7}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isOn }}
+              accessibilityLabel={t.label}
+            >
+              <Ionicons name={(isOn ? t.on : t.off) as any} size={22} color={isOn ? '#9BDDFF' : '#6B7280'} style={styles.icon} />
+              <Text style={[styles.label, isOn && styles.labelOn]}>{t.label}</Text>
+              {t.badge ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <FABSheet isOpen={menu === 'data'} onClose={() => setMenu(null)} items={dataItems} align="center" />
+      <FABSheet isOpen={menu === 'more'} onClose={() => setMenu(null)} items={moreItems} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    height: BAR_HEIGHT,
+    borderRadius: 32,
+    // The mockup blurs what is behind; without a native blur view, a denser fill reads the same.
+    backgroundColor: 'rgba(18,20,24,0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.09)',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.45,
+    shadowRadius: 15,
+    elevation: 12,
+  },
+  tab: {
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 22,
+    minWidth: 58,
+  },
+  tabOn: { backgroundColor: 'rgba(155,221,255,0.13)' },
+  icon: { height: 24, lineHeight: 24, marginBottom: 3 },
+  label: { fontSize: 10, fontWeight: '600', color: '#6B7280' },
+  labelOn: { color: '#9BDDFF' },
+  badge: {
+    position: 'absolute',
+    top: 0,
+    right: 11,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#0A0A0A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800', lineHeight: 14 },
+});

@@ -32,7 +32,7 @@ import ArmCareCard from '../components/dashboard/ArmCareCard';
 import ArmcareDayCard from '../components/dashboard/ArmcareDayCard';
 import PitchingCard from '../components/dashboard/PitchingCard';
 import UpcomingEventsCard from '../components/dashboard/UpcomingEventsCard';
-import AnimatedLoading from '../components/AnimatedLoading';
+import LogoLoader from '../components/LogoLoader';
 import BookingCancelSheet from '../components/dashboard/BookingCancelSheet';
 import { UpcomingPreview } from '../components/dashboard/feed/UpcomingPreview';
 import { DataFeed } from '../components/dashboard/feed/DataFeed';
@@ -41,7 +41,7 @@ import {
   openBluetoothSettings,
   type BluetoothPermissionState,
 } from '../lib/ble/permissions';
-import FABMenu, { FABMenuItem } from '../components/FABMenu';
+import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { consumeWorkoutListDirty } from '../lib/workoutRefreshSignal';
 import { startOfflineQueue } from '../lib/pulse/ble/offline-queue';
@@ -56,6 +56,7 @@ const resetDeps: ResetDeps = {
 import { useWorkloadMonth } from '../lib/pulse/useWorkloadMonth';
 import { WorkloadDayRing } from '../components/pulse/WorkloadDayRing';
 import { WorkloadDaySection, CombinedThrowingDayCard } from '../components/pulse/DayDetailCards';
+import { softFill, softStroke } from '../lib/warmSafe';
 
 // Supabase has a default 1000 row limit - this fetches ALL records with pagination
 const BATCH_SIZE = 1000;
@@ -294,7 +295,7 @@ interface PitchingData {
 
 const CATEGORY_COLORS: { [key: string]: { bg: string; text: string; dot: string; button: string; label: string } } = {
   hitting: {
-    bg: '#7f1d1d',
+    bg: '#1a1a1a',
     text: '#fca5a5',
     dot: '#ef4444',
     button: '#dc2626',
@@ -548,7 +549,6 @@ export default function DashboardScreen({ navigation }: any) {
   const [userId, setUserId] = useState<string | null>(null);
 
   // FAB menu state
-  const [fabOpen, setFabOpen] = useState(false);
 
   // Settings dropdown state
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -597,6 +597,30 @@ export default function DashboardScreen({ navigation }: any) {
   // Athlete lifecycle — gates the Workload FAB item on active membership.
   // Cached module-wide so every FAB screen shares a single fetch.
   const { isMember } = useAthleteLifecycle();
+
+  // Feed the floating tab bar (App.tsx): which Data / More items this athlete
+  // gets, the More badge, and a way for More → Settings to open the sheet below.
+  const { setInfo: setTabsInfo, openSettingsRef } = useAthleteTabs();
+  useEffect(() => {
+    setTabsInfo({
+      athleteId,
+      userId,
+      isMember: !!isMember,
+      hasPitchingData: !!hasPitchingData,
+      hasArmCareData: !!armCareData,
+      hasHittingData: !!hittingData,
+      hasForceData: !!(forceProfile && valdProfileId),
+      hasMocapData: !!hasMocapData,
+      unreadMessages: unreadMessagesCount,
+      newResources: newResourcesCount,
+    });
+  }, [setTabsInfo, athleteId, userId, isMember, hasPitchingData, armCareData, hittingData, forceProfile, valdProfileId, hasMocapData, unreadMessagesCount, newResourcesCount]);
+  useEffect(() => {
+    openSettingsRef.current = () => setSettingsOpen(true);
+    return () => {
+      openSettingsRef.current = null;
+    };
+  }, [openSettingsRef]);
 
   // Check if there are upcoming events (bookings in the future)
   const hasUpcomingEvents = useMemo(() => {
@@ -2373,7 +2397,7 @@ export default function DashboardScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <AnimatedLoading />
+      <LogoLoader />
     );
   }
 
@@ -2412,9 +2436,6 @@ export default function DashboardScreen({ navigation }: any) {
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
         </View>
-        <TouchableOpacity onPress={() => setSettingsOpen(true)} style={styles.settingsButton}>
-          <Ionicons name="settings-outline" size={22} color="rgba(255,255,255,0.5)" />
-        </TouchableOpacity>
       </Animated.View>
 
       {/* Settings Dropdown Modal */}
@@ -2850,8 +2871,8 @@ export default function DashboardScreen({ navigation }: any) {
                               row without the heavy card-box look. */}
                           <LinearGradient
                             colors={[
-                              `${categoryInfo.dot}14`,
-                              `${categoryInfo.dot}05`,
+                              softFill(categoryInfo.dot, '14'),
+                              softFill(categoryInfo.dot, '05'),
                               'transparent',
                             ]}
                             start={{ x: 0, y: 0.5 }}
@@ -3108,8 +3129,8 @@ export default function DashboardScreen({ navigation }: any) {
                                 color without a boxed card look. */}
                             <LinearGradient
                               colors={[
-                                `${categoryColor}14`,
-                                `${categoryColor}05`,
+                                softFill(categoryColor, '14'),
+                                softFill(categoryColor, '05'),
                                 'transparent',
                               ]}
                               start={{ x: 0, y: 0.5 }}
@@ -3126,7 +3147,7 @@ export default function DashboardScreen({ navigation }: any) {
                             <View
                               style={[
                                 styles.bookingIconContainer,
-                                { backgroundColor: `${categoryColor}1F`, borderColor: `${categoryColor}55` },
+                                { backgroundColor: softFill(categoryColor, '1F'), borderColor: softStroke(categoryColor, '55') },
                               ]}
                             >
                               <Ionicons name="calendar" size={16} color={categoryColor} />
@@ -3285,30 +3306,6 @@ export default function DashboardScreen({ navigation }: any) {
         </Modal>
       )}
 
-      {/* FAB Menu */}
-      <FABMenu
-        isOpen={fabOpen}
-        onToggle={() => setFabOpen(!fabOpen)}
-        totalBadgeCount={unreadMessagesCount + newResourcesCount}
-        items={[
-          // ALWAYS SHOWN items
-          { id: 'home', label: 'Home', icon: 'home', isActive: true, onPress: () => {} },
-          { id: 'messages', label: 'Messages', icon: 'chatbubble', badge: unreadMessagesCount, onPress: () => navigation.navigate('Messages') },
-          { id: 'performance', label: 'Performance', icon: 'stats-chart', onPress: () => navigation.navigate('Performance', { athleteId }) },
-          // CONDITIONAL items
-          ...(hittingData ? [{ id: 'hitting', label: 'Hitting', icon: 'baseball-bat', iconFamily: 'material-community' as const, onPress: () => navigation.navigate('HittingPerformance', { athleteId }) }] : []),
-          // Pitching opens the hub (gateway to Performance + Workload + Arm
-          // Care). Shown for anyone with trackman data, arm care data, OR
-          // active membership — Arm Care now lives inside the Pitching screen.
-          ...(hasPitchingData || armCareData || isMember ? [{ id: 'pitching', label: 'Pitching', icon: 'baseball', iconFamily: 'material-community' as const, onPress: () => navigation.navigate('PitchingHub', { athleteId }) }] : []),
-          ...(hasMocapData ? [{ id: 'mocap', label: 'Motion Capture', icon: 'body', onPress: () => navigation.navigate('MocapSessions', { athleteId }) }] : []),
-          ...(forceProfile && valdProfileId ? [{ id: 'forceprofile', label: 'Force Profile', icon: 'trending-up', onPress: () => navigation.navigate('ForceProfile', { athleteId }) }] : []),
-          // Notes/Resources with badge
-          { id: 'resources', label: 'Notes/Resources', icon: 'document-text', badge: newResourcesCount, onPress: () => navigation.navigate('Resources', { athleteId, userId }) },
-          // Book a Class button
-          { id: 'book', label: 'Book a Class', icon: 'calendar', isBookButton: true, onPress: () => navigation.navigate('Booking') },
-        ]}
-      />
 
       {/* Booking Cancel Sheet */}
       <BookingCancelSheet
@@ -3781,7 +3778,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   routineTextInfoBox: {
-    backgroundColor: 'rgba(251, 191, 36, 0.15)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     padding: 10,
     borderRadius: 8,
     marginBottom: 8,
@@ -3943,7 +3940,7 @@ const styles = StyleSheet.create({
   reminderCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,

@@ -56,6 +56,7 @@ import {
   type RepSample,
   type SessionResult,
 } from '../lib/armcare/types';
+import { softFill, softStroke } from '../lib/warmSafe';
 
 const ACCENT = '#F87171';
 const ACCENT_DEEP = '#EF4444';
@@ -741,7 +742,7 @@ export default function ArmCareWizardScreen() {
             <View
               style={[
                 styles.btIconWrap,
-                { backgroundColor: '#FBBF2414', borderColor: '#FBBF2455' },
+                { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#FBBF24' },
               ]}
             >
               <Ionicons name="bluetooth" size={32} color="#FBBF24" />
@@ -1422,7 +1423,7 @@ function BluetoothNeeded({
       <View
         style={[
           styles.btIconWrap,
-          { backgroundColor: tone.color + '14', borderColor: tone.color + '55' },
+          { backgroundColor: softFill(tone.color, '14'), borderColor: softStroke(tone.color, '55') },
         ]}
       >
         <Ionicons name={tone.icon} size={32} color={tone.color} />
@@ -1588,9 +1589,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: `${ACCENT}1F`,
+    backgroundColor: softFill(ACCENT, '1F'),
     borderWidth: 1,
-    borderColor: `${ACCENT}55`,
+    borderColor: softStroke(ACCENT, '55'),
   },
   eyebrowText: {
     color: ACCENT,
@@ -1656,8 +1657,8 @@ const styles = StyleSheet.create({
   // Draft-recovery card on the intro screen.
   draftCard: {
     width: '100%',
-    backgroundColor: 'rgba(251,191,36,0.08)',
-    borderColor: 'rgba(251,191,36,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderColor: '#fbbf24',
     borderWidth: 1,
     borderRadius: 14,
     padding: 14,
@@ -1939,9 +1940,9 @@ const styles = StyleSheet.create({
   primaryShadow: {
     alignSelf: 'stretch',
     borderRadius: 18,
-    shadowColor: ACCENT,
+    shadowColor: '#000', // a red glow under the button reads brown on black
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.35,
     shadowRadius: 10,
     elevation: 8,
   },
@@ -1978,7 +1979,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: 'rgba(248,113,113,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

@@ -17,6 +17,7 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import { softFill } from '../../lib/warmSafe';
 
 interface Props {
   target: number;
@@ -62,7 +63,7 @@ export function WorkloadDayRing({ target, actual }: Props) {
 
   return (
     <View style={styles.container} pointerEvents="none">
-      <View style={[styles.track, { backgroundColor: `${hex}22` }]}>
+      <View style={[styles.track, { backgroundColor: softFill(hex, '22') }]}>
         <Animated.View style={[styles.fill, { backgroundColor: hex }, fillStyle]} />
       </View>
     </View>

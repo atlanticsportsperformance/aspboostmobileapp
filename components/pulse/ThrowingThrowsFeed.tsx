@@ -39,6 +39,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { pulseEvents } from '../../lib/pulse/ble/pulse-events';
 import { queuedFetch } from '../../lib/pulse/fetch-queue';
 import { dpsToRpm } from '../../lib/pulse/units';
+import { glowShadow, softStroke } from '../../lib/warmSafe';
 
 export interface Throw {
   id: string;
@@ -365,15 +366,15 @@ function ThrowRowInner({
       style={[
         styles.row,
         {
-          borderColor: `${hex}33`,
-          shadowColor: hex,
+          borderColor: softStroke(hex, '33'),
+          shadowColor: glowShadow(hex),
         },
       ]}
     >
       <View style={[styles.rowAccent, { backgroundColor: hex }]} />
       <Text style={styles.rowTime}>{time}</Text>
       <View style={styles.rowMetric}>
-        <Text style={[styles.rowNum, { color: hex, textShadowColor: hex }]}>
+        <Text style={[styles.rowNum, { color: hex, textShadowColor: glowShadow(hex) }]}>
           {t.torque_nm != null ? Math.round(t.torque_nm) : '—'}
         </Text>
         <Text style={styles.rowUnit}>Nm</Text>

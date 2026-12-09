@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
   },
-  attentionAvRed: { backgroundColor: 'rgba(239,68,68,0.10)', borderColor: 'rgba(239,68,68,0.28)' },
+  attentionAvRed: { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#ef4444' },
   attentionAvTxt: { fontSize: 11, fontWeight: '700', color: '#9CA3AF' },
   attentionAvTxtRed: { color: '#F87171' },
   attentionName: { fontSize: 14.5, fontWeight: '600', color: '#FFFFFF' },

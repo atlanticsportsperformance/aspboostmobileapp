@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { lighten, zN, ZONES, type Tier } from './model';
+import { glowColor, glowOpacity } from '../../../lib/warmSafe';
 
 const VW = 358, VH = 340, CX = 179, CY = 170, RR = 112, PW = 62;
 const ANG = [-90, 0, 90, 180];
@@ -78,7 +79,7 @@ export function RadarHero({
             <Svg width={w} height={H} viewBox={vb}>
               {bands.map(([o, i, z]) => (
                 <G key={`b${o}`}>
-                  <Polygon points={oct(o)} fill={z.color} fillOpacity={0.045} />
+                  <Polygon points={oct(o)} fill={glowColor(z.color)} fillOpacity={glowOpacity(z.color, 0.045)} />
                   <Polygon points={oct(i || 0.01)} fill="#000" />
                 </G>
               ))}
@@ -108,13 +109,13 @@ export function RadarHero({
                 <>
                   <Defs>
                     <RadialGradient id="rg" cx={CX} cy={CY} r={RR} fx={CX} fy={CY} gradientUnits="userSpaceOnUse">
-                      <Stop offset="0" stopColor={accent} stopOpacity={0.05} />
-                      <Stop offset="1" stopColor={accent} stopOpacity={0.42} />
+                      <Stop offset="0" stopColor={glowColor(accent)} stopOpacity={glowOpacity(accent, 0.05)} />
+                      <Stop offset="1" stopColor={glowColor(accent)} stopOpacity={glowOpacity(accent, 0.42)} />
                     </RadialGradient>
                   </Defs>
                   {/* glow: blurred halo approximated with wide low-opacity strokes */}
-                  <Path d={smoothPath(ap)} fill={accent} fillOpacity={0.12} stroke={accent} strokeOpacity={0.12} strokeWidth={10} strokeLinejoin="round" />
-                  <Path d={smoothPath(ap)} fill="none" stroke={accent} strokeOpacity={0.22} strokeWidth={5} strokeLinejoin="round" />
+                  <Path d={smoothPath(ap)} fill={glowColor(accent)} fillOpacity={glowOpacity(accent, 0.12)} stroke={glowColor(accent)} strokeOpacity={glowOpacity(accent, 0.12)} strokeWidth={10} strokeLinejoin="round" />
+                  <Path d={smoothPath(ap)} fill="none" stroke={glowColor(accent)} strokeOpacity={glowOpacity(accent, 0.22)} strokeWidth={5} strokeLinejoin="round" />
                   <Path d={smoothPath(ap)} fill="url(#rg)" stroke={stroke} strokeWidth={2.2} strokeLinejoin="round" />
                   {ap.map((q, i) => <Circle key={i} cx={q.x} cy={q.y} r={5} fill={zN(scores[i]).color} stroke="#000" strokeWidth={2} />)}
                 </>

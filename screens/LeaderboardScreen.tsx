@@ -12,6 +12,7 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
+import { glowShadow, softFill } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -700,12 +701,12 @@ export default function LeaderboardScreen({ navigation }: any) {
       <View
         style={[
           styles.compactCard,
-          entry.rank <= 3 && { shadowColor: tech.color, shadowOpacity: 0.3, shadowRadius: 8 },
+          entry.rank <= 3 && { shadowColor: glowShadow(tech.color), shadowOpacity: 0.3, shadowRadius: 8 },
         ]}
       >
         {entry.rank <= 3 && (
           <LinearGradient
-            colors={[...tech.gradientColors.map((c) => c + '15')] as [string, string]}
+            colors={[...tech.gradientColors.map((c) => softFill(c, '15'))] as [string, string]}
             style={StyleSheet.absoluteFill}
           />
         )}
@@ -788,7 +789,7 @@ export default function LeaderboardScreen({ navigation }: any) {
               >
                 {isActive && (
                   <LinearGradient
-                    colors={[...tech.gradientColors.map((c) => c + '20')] as [string, string]}
+                    colors={[...tech.gradientColors.map((c) => softFill(c, '20'))] as [string, string]}
                     style={StyleSheet.absoluteFill}
                   />
                 )}

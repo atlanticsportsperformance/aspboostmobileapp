@@ -24,6 +24,8 @@ import { supabase } from '../lib/supabase';
 import { getUnreadMessagesCount } from '../lib/unreadMessages';
 import { useAthlete } from '../contexts/AthleteContext';
 import { armScoreZone, colorFor } from '../lib/armcare/zones';
+import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+import { glowColor, glowOpacity, softFill } from '../lib/warmSafe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -239,6 +241,7 @@ export default function PerformanceScreen({ route, navigation }: any) {
 
   // FAB state
   const [fabOpen, setFabOpen] = useState(false);
+  const { tabsActive } = useAthleteTabs();
   const [hasHittingData, setHasHittingData] = useState(false);
   const [hasPitchingData, setHasPitchingData] = useState(false);
   const [hasArmCareData, setHasArmCareData] = useState(false);
@@ -1165,7 +1168,8 @@ export default function PerformanceScreen({ route, navigation }: any) {
       </Modal>
 
       {/* FAB Button - Dynamic based on athlete data (matching DashboardScreen exactly) */}
-      <View style={styles.fabContainer}>
+      {/* Athletes use the floating tab bar (App.tsx) instead of this button. */}
+      <View style={[styles.fabContainer, tabsActive && { display: 'none' }]}>
         {/* Notification Badge on FAB */}
         {(unreadMessagesCount + newResourcesCount) > 0 && !fabOpen && (
           <View style={styles.fabNotificationBadge}>
@@ -1529,7 +1533,7 @@ function Sparkline({ values, width = 120, height = 28, color = '#9BDDFF' }: {
   const last = pts[pts.length - 1];
   return (
     <Svg width={width} height={height}>
-      <Path d={areaPath} fill={color} fillOpacity={0.12} />
+      <Path d={areaPath} fill={glowColor(color)} fillOpacity={glowOpacity(color, 0.12)} />
       <Path d={path} stroke={color} strokeWidth={1.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       <Circle cx={last.x} cy={last.y} r={2.5} fill={color} />
     </Svg>
@@ -2043,7 +2047,7 @@ function ExercisePerformanceCard({
       {/* Header */}
       <View style={styles.exerciseCardHeader}>
         <Text style={styles.exerciseCardTitle}>{exercise.name}</Text>
-        <View style={[styles.categoryBadge, { backgroundColor: categoryColors[categoryBadge] + '30' }]}>
+        <View style={[styles.categoryBadge, { backgroundColor: softFill(categoryColors[categoryBadge], '30') }]}>
           <Text style={[styles.categoryBadgeText, { color: categoryColors[categoryBadge] }]}>
             {categoryBadge === 'strength_conditioning' ? 'S&C' : categoryBadge.charAt(0).toUpperCase() + categoryBadge.slice(1)}
           </Text>
@@ -2907,7 +2911,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   actionButtonDelete: {
-    backgroundColor: 'rgba(239,68,68,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,
@@ -3489,12 +3493,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   prSection: {
-    backgroundColor: 'rgba(245,158,11,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 10,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.2)',
+    borderColor: '#f59e0b',
   },
   prHeader: {
     flexDirection: 'row',
