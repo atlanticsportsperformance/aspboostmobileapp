@@ -39,6 +39,9 @@ interface Ctx {
   /** True while the athlete tab bar is in charge (athlete stack); old floating menus hide. */
   tabsActive: boolean;
   setTabsActive: (on: boolean) => void;
+  /** A screen can hide the bar while it needs the whole screen (an open chat conversation). */
+  barHidden: boolean;
+  setBarHidden: (on: boolean) => void;
 }
 
 const AthleteTabsContext = createContext<Ctx | null>(null);
@@ -47,7 +50,11 @@ export function AthleteTabsProvider({ children }: { children: React.ReactNode })
   const [info, setInfo] = useState<AthleteTabsInfo>(EMPTY);
   const openSettingsRef = useRef<(() => void) | null>(null);
   const [tabsActive, setTabsActive] = useState(false);
-  const value = useMemo(() => ({ info, setInfo, openSettingsRef, tabsActive, setTabsActive }), [info, tabsActive]);
+  const [barHidden, setBarHidden] = useState(false);
+  const value = useMemo(
+    () => ({ info, setInfo, openSettingsRef, tabsActive, setTabsActive, barHidden, setBarHidden }),
+    [info, tabsActive, barHidden],
+  );
   return <AthleteTabsContext.Provider value={value}>{children}</AthleteTabsContext.Provider>;
 }
 

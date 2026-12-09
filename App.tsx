@@ -26,6 +26,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AthleteTabsProvider, useAthleteTabs } from './contexts/AthleteTabsContext';
 import AthleteTabBar, { showsAthleteTabBar, athleteTabBarSpace } from './components/AthleteTabBar';
 import LaunchSplash from './components/LaunchSplash';
+import { useSharedValue, withTiming } from 'react-native-reanimated';
 import {
   setupNotificationListeners,
   getLastNotificationResponse,
@@ -232,13 +233,52 @@ function AppContent() {
     const b = Keyboard.addListener(hideEvt, () => setKeyboardUp(false));
     return () => { a.remove(); b.remove(); };
   }, []);
-  const showAthleteTabBar = navReady && athleteTabsShown && !keyboardUp && showsAthleteTabBar(stackRoutes.current);
+  const { setTabsActive, barHidden } = useAthleteTabs();
+  const showAthleteTabBar =
+    navReady && athleteTabsShown && !keyboardUp && !barHidden && showsAthleteTabBar(stackRoutes.current);
+
+  // Shrink-on-scroll: 0 = full bar, 1 = slim icons-only pill. Driven by which way the
+  // finger drags anywhere on screen, so every screen gets it without its own scroll hook.
+  const barCompact = useSharedValue(0);
+  const setCompact = useCallback(
+    (on: boolean) => {
+      barCompact.value = withTiming(on ? 1 : 0, { duration: 240 });
+    },
+    [barCompact],
+  );
+  const drag = useRef({ y: 0, x: 0, acc: 0 });
+  const onRootTouchStart = useCallback((e: any) => {
+    const t = e.nativeEvent;
+    drag.current = { y: t.pageY, x: t.pageX, acc: 0 };
+  }, []);
+  const onRootTouchMove = useCallback(
+    (e: any) => {
+      if (!showAthleteTabBar) return;
+      const t = e.nativeEvent;
+      const d = drag.current;
+      const dy = t.pageY - d.y;
+      const dx = t.pageX - d.x;
+      d.y = t.pageY;
+      d.x = t.pageX;
+      if (Math.abs(dx) > Math.abs(dy)) return; // sideways swipes (carousels, back gesture) don't count
+      d.acc += dy;
+      if (d.acc < -24) {
+        setCompact(true); // finger up = content scrolls down
+        d.acc = 0;
+      } else if (d.acc > 24) {
+        setCompact(false);
+        d.acc = 0;
+      }
+    },
+    [showAthleteTabBar, setCompact],
+  );
+  // A new screen always starts with the full bar.
+  useEffect(() => setCompact(false), [stackRoutes.current, setCompact]);
   const bottomInset = initialWindowMetrics?.insets.bottom ?? 0;
-  const { setTabsActive } = useAthleteTabs();
   useEffect(() => setTabsActive(athleteTabsShown), [athleteTabsShown, setTabsActive]);
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onTouchStart={onRootTouchStart} onTouchMove={onRootTouchMove}>
       <SafeAreaProvider>
         <NavigationContainer
           ref={navigationRef}
@@ -256,7 +296,10 @@ function AppContent() {
               contentStyle: {
                 backgroundColor: '#0A0A0A',
                 // Leave room for the floating athlete tab bar on the screens that show it.
-                paddingBottom: athleteTabsShown && !keyboardUp && showsAthleteTabBar(route.name) ? athleteTabBarSpace(bottomInset) : 0,
+                paddingBottom:
+                  athleteTabsShown && !keyboardUp && !barHidden && showsAthleteTabBar(route.name)
+                    ? athleteTabBarSpace(bottomInset)
+                    : 0,
               },
             })}
             initialRouteName="Loading"
@@ -311,7 +354,13 @@ function AppContent() {
             <Stack.Screen name="RackPinExit" getComponent={() => require('./screens/rack/RackPinExit').default} />
           </Stack.Navigator>
           {showAthleteTabBar && (
-            <AthleteTabBar navigationRef={navigationRef} currentRoute={stackRoutes.current} bottomInset={bottomInset} />
+            <AthleteTabBar
+              navigationRef={navigationRef}
+              currentRoute={stackRoutes.current}
+              bottomInset={bottomInset}
+              compact={barCompact}
+              onExpand={() => setCompact(false)}
+            />
           )}
         </NavigationContainer>
       </SafeAreaProvider>

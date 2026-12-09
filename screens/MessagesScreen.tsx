@@ -54,6 +54,7 @@ import { LinkEmbed } from '../components/LinkEmbed';
 import { MessageAttachmentImage } from '../components/MessageAttachmentImage';
 import { setCurrentOpenConversationId } from '../lib/pushNotifications';
 import { useAuth } from '../contexts/AuthContext';
+import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 
 // expo-image-manipulator loaded lazily: an app binary built before the module
 // existed must fall back to the original image, not crash the screen.
@@ -144,6 +145,12 @@ interface Message {
 export default function MessagesScreen({ navigation, route }: any) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  // Inside a conversation the composer needs the bottom of the screen, so the athlete tab bar steps aside.
+  const { setBarHidden } = useAthleteTabs();
+  useEffect(() => {
+    setBarHidden(!!selectedConversation);
+    return () => setBarHidden(false);
+  }, [selectedConversation, setBarHidden]);
   // conversationId from a tapped message-notification's route params. See
   // the auto-open effect below for how this is consumed and cleared.
   const routeConversationId = (route?.params as { conversationId?: string } | undefined)?.conversationId;

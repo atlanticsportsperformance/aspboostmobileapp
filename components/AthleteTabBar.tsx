@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, type NavigationContainerRef } from '@react-navigation/native';
+import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { FABSheet, type FABMenuItem } from './FABMenu';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 
@@ -51,6 +52,7 @@ export function athleteTabBarSpace(bottomInset: number) {
 }
 
 const BAR_HEIGHT = 64;
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 const barBottom = (bottomInset: number) => (bottomInset > 0 ? Math.max(bottomInset - 10, 12) : 12);
 
 type TabId = 'home' | 'book' | 'data' | 'mocap' | 'more';
@@ -67,13 +69,42 @@ export default function AthleteTabBar({
   navigationRef,
   currentRoute,
   bottomInset,
+  compact,
+  onExpand,
 }: {
   navigationRef: React.RefObject<NavigationContainerRef<any> | null>;
   currentRoute: string;
   bottomInset: number;
+  /** 0 = full bar, 1 = slim icons-only pill (shrinks while scrolling down). */
+  compact: SharedValue<number>;
+  onExpand: () => void;
 }) {
   const { info, openSettingsRef } = useAthleteTabs();
   const [menu, setMenu] = useState<'data' | 'more' | null>(null);
+
+  const bottom = barBottom(bottomInset);
+  const barAnim = useAnimatedStyle(() => {
+    const p = compact.value;
+    return {
+      left: 14 + 56 * p,
+      right: 14 + 56 * p,
+      height: BAR_HEIGHT - 18 * p,
+      borderRadius: 32 - 9 * p,
+      bottom: bottom - 4 * p,
+    };
+  });
+  const tabAnim = useAnimatedStyle(() => ({
+    minWidth: 58 - 18 * compact.value,
+    paddingVertical: 6 - compact.value,
+  }));
+  const iconAnim = useAnimatedStyle(() => ({
+    marginBottom: 3 * (1 - compact.value),
+    transform: [{ scale: 1 - 0.09 * compact.value }],
+  }));
+  const labelAnim = useAnimatedStyle(() => ({
+    height: 13 * (1 - compact.value),
+    opacity: interpolate(compact.value, [0, 0.6], [1, 0], 'clamp'),
+  }));
 
   /** Make `name` the screen right above Dashboard (or Dashboard itself). */
   const goTab = (name: string, params?: object) => {
@@ -145,30 +176,37 @@ export default function AthleteTabBar({
 
   return (
     <>
-      <View style={[styles.bar, { bottom: barBottom(bottomInset) }]} accessibilityRole="tablist">
+      <Animated.View style={[styles.bar, barAnim]} accessibilityRole="tablist" onTouchEnd={onExpand}>
         {tabs.map((t) => {
           const isOn = t.id === active;
           return (
-            <TouchableOpacity
+            <AnimatedTouchable
               key={t.id}
-              style={[styles.tab, isOn && styles.tabOn]}
-              onPress={t.onPress}
+              style={[styles.tab, isOn && styles.tabOn, tabAnim]}
+              onPress={() => {
+                onExpand();
+                t.onPress();
+              }}
               activeOpacity={0.7}
               accessibilityRole="tab"
               accessibilityState={{ selected: isOn }}
               accessibilityLabel={t.label}
             >
-              <Ionicons name={(isOn ? t.on : t.off) as any} size={22} color={isOn ? '#9BDDFF' : '#6B7280'} style={styles.icon} />
-              <Text style={[styles.label, isOn && styles.labelOn]}>{t.label}</Text>
+              <Animated.View style={iconAnim}>
+                <Ionicons name={(isOn ? t.on : t.off) as any} size={22} color={isOn ? '#9BDDFF' : '#6B7280'} style={styles.icon} />
+              </Animated.View>
+              <Animated.Text numberOfLines={1} style={[styles.label, isOn && styles.labelOn, labelAnim]}>
+                {t.label}
+              </Animated.Text>
               {t.badge ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
                 </View>
               ) : null}
-            </TouchableOpacity>
+            </AnimatedTouchable>
           );
         })}
-      </View>
+      </Animated.View>
       <FABSheet isOpen={menu === 'data'} onClose={() => setMenu(null)} items={dataItems} align="center" />
       <FABSheet isOpen={menu === 'more'} onClose={() => setMenu(null)} items={moreItems} />
     </>
@@ -204,7 +242,7 @@ const styles = StyleSheet.create({
     minWidth: 58,
   },
   tabOn: { backgroundColor: 'rgba(155,221,255,0.13)' },
-  icon: { height: 24, lineHeight: 24, marginBottom: 3 },
+  icon: { height: 24, lineHeight: 24 },
   label: { fontSize: 10, fontWeight: '600', color: '#6B7280' },
   labelOn: { color: '#9BDDFF' },
   badge: {
