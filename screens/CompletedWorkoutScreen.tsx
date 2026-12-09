@@ -18,6 +18,7 @@ import { createRackApi, type RackClient } from '../lib/rack/api';
 import { LOGGER_COLORS } from '../lib/logger/theme';
 import { pendingCompletions } from '../lib/logger/pendingComplete';
 import { markWorkoutListDirty } from '../lib/workoutRefreshSignal';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 interface ExerciseLog {
   id: string;
@@ -74,6 +75,7 @@ interface WorkoutInstance {
 
 export default function CompletedWorkoutScreen({ route, navigation }: any) {
   const { workoutInstanceId, readOnly = false } = route.params;
+  const tabPad = useTabBarPadding();
 
   const [loading, setLoading] = useState(true);
   const [workout, setWorkout] = useState<WorkoutInstance | null>(null);
@@ -436,7 +438,7 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, tabPad]}
       >
         {/* Workout Summary Card */}
         <LinearGradient

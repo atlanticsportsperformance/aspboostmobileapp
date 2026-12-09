@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase';
 import { useStripe, initStripe, CardField, useConfirmSetupIntent } from '@stripe/stripe-react-native';
 import { stripeInitParams } from '../lib/stripePair';
 import { softFill } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://aspboostapp.vercel.app';
 
@@ -49,6 +50,7 @@ interface LinkedAthlete {
 }
 
 export default function BillingScreen({ navigation }: any) {
+  const tabPad = useTabBarPadding();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [athleteId, setAthleteId] = useState<string | null>(null);
@@ -460,7 +462,7 @@ export default function BillingScreen({ navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackButton}>
@@ -513,7 +515,7 @@ export default function BillingScreen({ navigation }: any) {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

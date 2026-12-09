@@ -22,6 +22,7 @@ import { PitchPaths3D } from '../components/dashboard/feed/three/PitchPaths3D';
 import { PercentileLadder } from '../components/dashboard/feed/PercentileLadder';
 import { FB_VELO_NORMS, normalizePlayLevel } from '../lib/norms';
 import { normalizePitchType } from '../components/pitching/pitchColors';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const ACCENT = STEEL.force;
 const BATCH_SIZE = 1000;
@@ -126,6 +127,7 @@ function formatRelativeDate(isoDate: string): string {
 
 export default function PitchingScreen({ navigation, route }: any) {
   const insets = useSafeAreaInsets();
+  const tabPad = useTabBarPadding();
   const { isParent, linkedAthletes } = useAthlete();
   const [athleteId, setAthleteId] = useState<string | null>(route?.params?.athleteId || null);
 
@@ -480,7 +482,7 @@ export default function PitchingScreen({ navigation, route }: any) {
       <ScrollView
         style={{ flex: 1 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={[{ paddingBottom: 100 }, tabPad]}
       >
         <ScreenHeader
           title="Pitching"

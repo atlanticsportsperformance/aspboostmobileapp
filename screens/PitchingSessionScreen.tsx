@@ -29,6 +29,7 @@ import { PitchPaths3D } from '../components/dashboard/feed/three/PitchPaths3D';
 import { EveryPitchTable } from '../components/pitching/EveryPitchTable';
 import { TmVideoPlayer, TM_NOT_FILMED, tmClipsOf, useClipSet, type TmPlayerPitch } from '../components/pitching/TmVideoPlayer';
 import { glowColor, glowOpacity } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: screenWidth } = Dimensions.get('window');
 const ACCENT = STEEL.force;
@@ -104,6 +105,7 @@ const isStrike = (p: Pitch) =>
   p.side != null && p.height != null && p.side >= -ZHW_O && p.side <= ZHW_O && p.height >= ZB_O && p.height <= ZT_O;
 
 export default function PitchingSessionScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const { sessionId, athleteId: passedAthleteId } = route.params;
 
   const [pitches, setPitches] = useState<Pitch[]>([]);
@@ -296,7 +298,7 @@ export default function PitchingSessionScreen({ navigation, route }: any) {
     <View style={steelStyles.screen}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 60 }}
+        contentContainerStyle={[{ paddingBottom: 60 }, tabPad]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#11161d" />}
       >
         <View style={{ paddingTop: 44 }}>

@@ -26,6 +26,7 @@ import { useAthlete } from '../contexts/AthleteContext';
 import { armScoreZone, colorFor } from '../lib/armcare/zones';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 import { glowColor, glowOpacity, softFill } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -186,6 +187,7 @@ const GLOBAL_METRICS = [
 ];
 
 export default function PerformanceScreen({ route, navigation }: any) {
+  const tabPad = useTabBarPadding();
   const { isParent, linkedAthletes } = useAthlete();
   const { athleteId } = route.params || {};
 
@@ -750,7 +752,7 @@ export default function PerformanceScreen({ route, navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
@@ -1387,9 +1389,11 @@ function PersonalRecordsView({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const tabPad = useTabBarPadding();
   return (
     <ScrollView
       style={styles.content}
+      contentContainerStyle={tabPad ?? undefined}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />}
     >
@@ -1682,6 +1686,7 @@ function ExerciseHistoryView({
   onRefresh: () => void;
   refreshToken: number;
 }) {
+  const tabPad = useTabBarPadding();
   const categories: { key: Category; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'throwing', label: 'Throwing' },
@@ -1692,6 +1697,7 @@ function ExerciseHistoryView({
   return (
     <ScrollView
       style={styles.content}
+      contentContainerStyle={tabPad ?? undefined}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />}
     >

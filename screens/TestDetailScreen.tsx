@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line, Circle, Text as SvgText, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { cohortConfidence, cohortNote, type CohortConfidence } from '../lib/percentile-display';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -112,6 +113,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const tabPad = useTabBarPadding();
 
   useEffect(() => {
     fetchTestHistory();
@@ -339,7 +341,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
     : 0;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
@@ -353,6 +355,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
 
       <ScrollView
         style={styles.content}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />

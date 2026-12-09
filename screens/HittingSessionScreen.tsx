@@ -29,6 +29,7 @@ import {
   HARD_HIT_MPH,
   SWEET_SPOT,
 } from '../components/hitting/steel';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 
 interface HitTraxSwing {
@@ -141,6 +142,7 @@ function sprayXZ(swing: any): { spray_chart_x: number; spray_chart_z: number } {
 }
 
 export default function HittingSessionScreen({ route, navigation }: any) {
+  const tabPad = useTabBarPadding();
   const { isParent } = useAthlete();
   const { sessionId, date, athleteId: passedAthleteId, source: passedSource } = route.params;
 
@@ -600,7 +602,7 @@ export default function HittingSessionScreen({ route, navigation }: any) {
       <ScrollView
         style={styles.scrollView}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={STEEL.hitting} colors={[STEEL.hitting]} progressBackgroundColor="#11161d" />}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, tabPad]}
       >
         {/* Header */}
         <AnimatedSection delay={0}>

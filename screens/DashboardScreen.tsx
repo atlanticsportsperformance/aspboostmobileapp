@@ -57,6 +57,7 @@ import { useWorkloadMonth } from '../lib/pulse/useWorkloadMonth';
 import { WorkloadDayRing } from '../components/pulse/WorkloadDayRing';
 import { WorkloadDaySection, CombinedThrowingDayCard } from '../components/pulse/DayDetailCards';
 import { softFill, softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 // Supabase has a default 1000 row limit - this fetches ALL records with pagination
 const BATCH_SIZE = 1000;
@@ -503,6 +504,7 @@ const SnapshotCarousel = React.memo(function SnapshotCarousel({
 
 export default function DashboardScreen({ navigation }: any) {
   const { session, loading: authLoading, isParentAccount, setAppReady } = useAuth();
+  const tabPad = useTabBarPadding();
 
   const [athleteId, setAthleteId] = useState('');
   const [athleteName, setAthleteName] = useState('');
@@ -2541,6 +2543,7 @@ export default function DashboardScreen({ navigation }: any) {
       {viewMode === 'month' ? (
         <ScrollView
           style={styles.scrollView}
+          contentContainerStyle={tabPad ?? undefined}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />
           }
@@ -2781,7 +2784,7 @@ export default function DashboardScreen({ navigation }: any) {
 
               {/* Workouts for Selected Date - SCROLLABLE */}
               <Animated.View style={{ flex: 1, opacity: dayViewOpacity, transform: [{ translateY: dayViewTranslateY }] }}>
-              <ScrollView style={styles.workoutsScrollView} contentContainerStyle={styles.workoutsContainer}>
+              <ScrollView style={styles.workoutsScrollView} contentContainerStyle={[styles.workoutsContainer, tabPad]}>
                 {/* ArmCare prescribed tests for this date — rendered above
                     workouts so a coach-prescribed test that gates the throwing
                     session is visually first. */}

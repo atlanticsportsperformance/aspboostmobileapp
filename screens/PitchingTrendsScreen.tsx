@@ -14,6 +14,7 @@ import {
   type TimeRange,
 } from '../components/hitting/steel';
 import { PITCH_COLORS, normalizePitchType, pitchColor } from '../components/pitching/pitchColors';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const ACCENT = STEEL.ice;
@@ -64,6 +65,7 @@ function shortDate(t: number) {
 }
 
 export default function PitchingTrendsScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const [allSessionData, setAllSessionData] = useState<SessionData[]>([]);
   const [timeFilter, setTimeFilter] = useState<TimeRange>('3m');
   const [metric, setMetric] = useState<'maxVelo' | 'avgVelo'>('maxVelo');
@@ -262,6 +264,7 @@ export default function PitchingTrendsScreen({ navigation, route }: any) {
     <SafeAreaView style={steelStyles.screen} edges={['top']}>
       <ScrollView
         style={{ flex: 1 }}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />

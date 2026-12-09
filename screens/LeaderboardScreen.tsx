@@ -13,6 +13,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
 import { glowShadow, softFill } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -135,6 +136,7 @@ const TIME_PERIODS = [
 ];
 
 export default function LeaderboardScreen({ navigation }: any) {
+  const tabPad = useTabBarPadding();
   const [selectedTech, setSelectedTech] = useState('hitting');
   const [playLevel, setPlayLevel] = useState('');
   const [timePeriod, setTimePeriod] = useState('all');
@@ -888,7 +890,7 @@ export default function LeaderboardScreen({ navigation }: any) {
       <ScrollView
         style={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, tabPad]}
       >
         {loading ? (
           <View style={styles.loadingContainer}>

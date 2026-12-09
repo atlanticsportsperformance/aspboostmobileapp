@@ -20,6 +20,7 @@ import * as SecureStore from 'expo-secure-store';
 import { supabase } from '../lib/supabase';
 import { unregisterPushToken } from '../lib/pushNotifications';
 import { performLogout } from '../lib/logout';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const COLORS = {
   primary: '#9BDDFF',
@@ -91,6 +92,7 @@ const ATHLETE_COLORS = [
 const PLAY_LEVELS = ['Youth', 'High School', 'College', 'Pro'];
 
 export default function ProfileScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -518,7 +520,7 @@ export default function ProfileScreen({ navigation, route }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
@@ -535,7 +537,7 @@ export default function ProfileScreen({ navigation, route }: any) {
 
         <ScrollView
           style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, tabPad]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl

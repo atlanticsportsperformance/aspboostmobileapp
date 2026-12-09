@@ -24,7 +24,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AthleteProvider } from './contexts/AthleteContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AthleteTabsProvider, useAthleteTabs } from './contexts/AthleteTabsContext';
-import AthleteTabBar, { showsAthleteTabBar, athleteTabBarSpace } from './components/AthleteTabBar';
+import AthleteTabBar, { showsAthleteTabBar } from './components/AthleteTabBar';
 import LaunchSplash from './components/LaunchSplash';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 import {
@@ -291,15 +291,12 @@ function AppContent() {
         >
           <StatusBar style="light" />
           <Stack.Navigator
-            screenOptions={({ route }) => ({
+            screenOptions={() => ({
               headerShown: false,
               contentStyle: {
                 backgroundColor: '#0A0A0A',
-                // Leave room for the floating athlete tab bar on the screens that show it.
-                paddingBottom:
-                  athleteTabsShown && !keyboardUp && !barHidden && showsAthleteTabBar(route.name)
-                    ? athleteTabBarSpace(bottomInset)
-                    : 0,
+                // Screens run full height under the glass tab bar; each screen's scroll
+                // content pads its own bottom (useTabBarPadding) so nothing ends up hidden.
               },
             })}
             initialRouteName="Loading"

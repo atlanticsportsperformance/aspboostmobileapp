@@ -25,6 +25,7 @@ import Svg, {
 } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -250,6 +251,7 @@ function getPitchSpeedCohorts(level: LevelFilter): number[] {
 }
 
 export default function PairedDataTrendsScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const [athleteData, setAthleteData] = useState<AthleteData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -796,6 +798,7 @@ export default function PairedDataTrendsScreen({ navigation, route }: any) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         style={styles.scrollView}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor="#1A1A1A" />}
       >
@@ -986,7 +989,7 @@ export default function PairedDataTrendsScreen({ navigation, route }: any) {
 
       {/* Floating Back Button */}
       <TouchableOpacity
-        style={styles.fab}
+        style={[styles.fab, tabPad && { bottom: tabPad.paddingBottom }]}
         onPress={() => navigation.goBack()}
       >
         <LinearGradient

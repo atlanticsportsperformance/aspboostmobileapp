@@ -21,6 +21,7 @@ import { useAthlete } from '../contexts/AthleteContext';
 import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { softFill, softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -82,6 +83,7 @@ const getZoneBgColor = (percentile: number) => {
 export default function ForceProfileScreen({ route, navigation }: any) {
   const { isParent, linkedAthletes } = useAthlete();
   const { athleteId } = route.params || {};
+  const tabPad = useTabBarPadding();
 
   // Guard: If parent arrives without athleteId, go back (they should use FAB which passes athleteId)
   useEffect(() => {
@@ -306,7 +308,7 @@ export default function ForceProfileScreen({ route, navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
@@ -320,6 +322,7 @@ export default function ForceProfileScreen({ route, navigation }: any) {
 
       <ScrollView
         style={styles.content}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />

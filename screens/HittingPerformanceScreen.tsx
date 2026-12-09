@@ -39,6 +39,7 @@ import {
   type Level,
   type Pcts,
 } from '../lib/norms';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 // Supabase has a default 1000 row limit - this fetches ALL records with pagination
 const BATCH_SIZE = 1000;
@@ -330,6 +331,7 @@ function PrColumn({
 
 export default function HittingPerformanceScreen({ navigation, route }: any) {
   const insets = useSafeAreaInsets();
+  const tabPad = useTabBarPadding();
   const { isParent, linkedAthletes } = useAthlete();
   const [athleteId, setAthleteId] = useState<string | null>(route?.params?.athleteId || null);
 
@@ -854,7 +856,7 @@ export default function HittingPerformanceScreen({ navigation, route }: any) {
       <ScrollView
         style={{ flex: 1 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={['#9BDDFF']} progressBackgroundColor="#1A1A1A" />}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={[{ paddingBottom: 100 }, tabPad]}
       >
         <ScreenHeader
           title="Hitting"

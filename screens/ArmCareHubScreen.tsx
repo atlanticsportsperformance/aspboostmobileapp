@@ -38,6 +38,7 @@ import {
   type Zone,
 } from '../lib/armcare/zones';
 import { softFill, softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const ACCENT = '#F87171';
 const ACCENT_DEEP = '#EF4444';
@@ -69,6 +70,7 @@ export default function ArmCareHubScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute();
   const params = (route.params ?? {}) as RouteParams;
+  const tabPad = useTabBarPadding();
 
   const [athleteId, setAthleteId] = useState<string | null>(params.athleteId ?? null);
   const testInstanceId = params.testInstanceId;
@@ -212,9 +214,9 @@ export default function ArmCareHubScreen() {
   }, [last, erIr]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={tabPad ? ['top'] : ['top', 'bottom']}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, !canTakeExam && tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />
@@ -324,7 +326,7 @@ export default function ArmCareHubScreen() {
           LinearGradient IS the button surface; its own flex props center the
           icon + text inline as direct children. No absolute positioning. */}
       {canTakeExam && (
-      <View style={styles.footer}>
+      <View style={[styles.footer, tabPad]}>
         <View style={styles.startBtnShadow}>
           <Pressable
             onPress={() =>

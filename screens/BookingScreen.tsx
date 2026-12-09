@@ -40,6 +40,7 @@ import CancelConfirmationSheet from '../components/booking/CancelConfirmationShe
 import WaiverSigningSheet from '../components/booking/WaiverSigningSheet';
 import { checkPendingWaivers } from '../lib/waiverApi';
 import { PendingWaiver } from '../types/waiver';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 type RootStackParamList = {
   Booking: { athleteId?: string };
@@ -50,6 +51,7 @@ type RootStackParamList = {
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function BookingScreen() {
+  const tabPad = useTabBarPadding();
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'Booking'>>();
 
@@ -826,7 +828,7 @@ export default function BookingScreen() {
       {/* Events List */}
       <ScrollView
         style={styles.eventsList}
-        contentContainerStyle={styles.eventsContent}
+        contentContainerStyle={[styles.eventsContent, tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />

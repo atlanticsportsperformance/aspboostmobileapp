@@ -32,6 +32,7 @@ import {
   planSummaryLine,
   remoteCategoryIds,
 } from '../lib/membershipDisciplines';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://aspboostapp.vercel.app';
 
@@ -180,6 +181,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
   // Note: We use direct imports (initStripe, initPaymentSheet, presentPaymentSheet) instead of useStripe()
   // This allows us to call initStripe() with the connected account before each payment
   const { isParent, linkedAthletes } = useAthlete();
+  const tabPad = useTabBarPadding();
   const [athleteId, setAthleteId] = useState<string | null>(route?.params?.athleteId || null);
   const [activeTab, setActiveTab] = useState<TabType>('memberships');
   const [loading, setLoading] = useState(true);
@@ -1973,7 +1975,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, tabPad]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />
         }

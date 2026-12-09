@@ -55,6 +55,7 @@ import { MessageAttachmentImage } from '../components/MessageAttachmentImage';
 import { setCurrentOpenConversationId } from '../lib/pushNotifications';
 import { useAuth } from '../contexts/AuthContext';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 // expo-image-manipulator loaded lazily: an app binary built before the module
 // existed must fall back to the original image, not crash the screen.
@@ -147,6 +148,7 @@ export default function MessagesScreen({ navigation, route }: any) {
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   // Inside a conversation the composer needs the bottom of the screen, so the athlete tab bar steps aside.
   const { setBarHidden } = useAthleteTabs();
+  const tabPad = useTabBarPadding();
   useEffect(() => {
     setBarHidden(!!selectedConversation);
     return () => setBarHidden(false);
@@ -1790,7 +1792,7 @@ export default function MessagesScreen({ navigation, route }: any) {
           <FlatList
             data={filteredConversations}
             keyExtractor={item => item.id}
-            contentContainerStyle={styles.conversationsList}
+            contentContainerStyle={[styles.conversationsList, tabPad]}
             refreshControl={
               <RefreshControl
                 refreshing={refreshingConversations}

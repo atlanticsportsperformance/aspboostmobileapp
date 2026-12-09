@@ -50,6 +50,7 @@ import {
   chronicWorkload,
 } from '../lib/pulse/workload';
 import { pulseEvents } from '../lib/pulse/ble/pulse-events';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
@@ -88,6 +89,7 @@ export default function WorkloadScreen() {
   const navigation = useNavigation<NavProp>();
   const { session } = useAuth();
   const token = session?.access_token ?? null;
+  const tabPad = useTabBarPadding();
 
   const [athleteId, setAthleteId] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
@@ -557,7 +559,7 @@ export default function WorkloadScreen() {
         <PulseLiveBar />
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, tabPad]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />

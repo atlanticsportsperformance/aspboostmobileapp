@@ -27,6 +27,7 @@ import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { STEEL, fmt, Section, ScreenHeader, steelStyles } from '../components/hitting/steel';
 import { isWarm, softFill, softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const ACCENT = STEEL.purple;
 const PAGE = 20;
@@ -110,6 +111,7 @@ function sideTag(s: MocapSession, athleteBats: string | null): string | null {
 }
 
 export default function MocapSessionsScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const passedAthleteId = route?.params?.athleteId;
 
   const [loading, setLoading] = useState(true);
@@ -336,7 +338,7 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={[{ paddingBottom: 100 }, tabPad]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />
         }

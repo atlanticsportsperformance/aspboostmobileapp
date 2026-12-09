@@ -24,6 +24,7 @@ import {
   unregisterPushToken,
   getStoredPushToken,
 } from '../lib/pushNotifications';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 interface NotificationSettings {
   email_booking_confirmations: boolean;
@@ -44,6 +45,7 @@ const defaultSettings: NotificationSettings = {
 };
 
 export default function NotificationSettingsScreen({ navigation }: any) {
+  const tabPad = useTabBarPadding();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<NotificationSettings>(defaultSettings);
@@ -266,7 +268,7 @@ export default function NotificationSettingsScreen({ navigation }: any) {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, tabPad]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />
         }

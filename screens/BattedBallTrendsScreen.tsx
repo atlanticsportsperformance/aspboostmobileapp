@@ -48,6 +48,7 @@ import {
 } from '../components/hitting/steel';
 import { BallField3D, type BattedBall } from '../components/hitting/BallField3D';
 import { glowColor, glowOpacity } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_W = SCREEN_WIDTH - 32;
@@ -179,6 +180,7 @@ const FIELD_VIEWS: { key: 'spray3d' | 'spray' | 'zones'; label: string }[] = [
 const RANGE_DAYS: Record<Exclude<TimeRange, 'all'>, number> = { '1m': 30, '3m': 90, '6m': 180 };
 
 export default function BattedBallTrendsScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const [allSessionData, setAllSessionData] = useState<SessionData[]>([]);
   const [allSwings, setAllSwings] = useState<SpraySwing[]>([]);
   const [playingLevel, setPlayingLevel] = useState<string>('high-school');
@@ -503,6 +505,7 @@ export default function BattedBallTrendsScreen({ navigation, route }: any) {
   return (
     <SafeAreaView style={steelStyles.screen} edges={['top']}>
       <ScrollView
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={STEEL.force} colors={[STEEL.force]} progressBackgroundColor="#1A1A1A" />
@@ -673,7 +676,7 @@ export default function BattedBallTrendsScreen({ navigation, route }: any) {
       </ScrollView>
 
       {/* FAB Back Button */}
-      <TouchableOpacity style={styles.fab} onPress={() => navigation.goBack()} accessibilityLabel="Back">
+      <TouchableOpacity style={[styles.fab, tabPad && { bottom: tabPad.paddingBottom }]} onPress={() => navigation.goBack()} accessibilityLabel="Back">
         <Ionicons name="arrow-back" size={24} color={STEEL.text} />
       </TouchableOpacity>
     </SafeAreaView>

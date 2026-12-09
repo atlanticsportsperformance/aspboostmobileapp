@@ -37,6 +37,7 @@ import {
 } from '../components/hitting/steel';
 import { BAT_SPEED_NORMS, percentileFor, normalizePlayLevel, type Level } from '../lib/norms';
 import { glowColor, glowOpacity, softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -124,6 +125,7 @@ const formatDate = (dateStr: string) =>
   new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 export default function HittingTrendsScreen({ navigation, route }: any) {
+  const tabPad = useTabBarPadding();
   const [allSessionData, setAllSessionData] = useState<SessionData[]>([]);
   const [timeFilter, setTimeFilter] = useState<TimeRange>('3m');
   const [loading, setLoading] = useState(true);
@@ -359,6 +361,7 @@ export default function HittingTrendsScreen({ navigation, route }: any) {
     <SafeAreaView style={steelStyles.screen} edges={['top']}>
       <ScrollView
         style={{ flex: 1 }}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.bat} colors={[C.bat]} progressBackgroundColor="#1A1A1A" />
@@ -495,7 +498,7 @@ export default function HittingTrendsScreen({ navigation, route }: any) {
       </ScrollView>
 
       {/* Floating Back Button */}
-      <TouchableOpacity style={styles.fab} onPress={() => navigation.goBack()}>
+      <TouchableOpacity style={[styles.fab, tabPad && { bottom: tabPad.paddingBottom }]} onPress={() => navigation.goBack()}>
         <LinearGradient colors={[C.fab, C.fab2]} style={styles.fabGradient}>
           <Ionicons name="chevron-back" size={24} color="#000" />
         </LinearGradient>

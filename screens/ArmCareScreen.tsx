@@ -47,6 +47,7 @@ import {
   type Zone,
 } from '../lib/armcare/zones';
 import { softFill, softStroke } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Types
@@ -92,6 +93,7 @@ export default function ArmCareScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const athleteId = route?.params?.athleteId as string | undefined;
+  const tabPad = useTabBarPadding();
 
   const [athleteName, setAthleteName] = useState<string>('');
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -167,7 +169,7 @@ export default function ArmCareScreen() {
 
   if (!athleteId) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={tabPad ? ['top'] : ['top', 'bottom']}>
         <Text style={styles.bodyText}>No athlete selected.</Text>
       </SafeAreaView>
     );
@@ -176,7 +178,7 @@ export default function ArmCareScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />

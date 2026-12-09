@@ -22,6 +22,7 @@ import { getOrgIdForAthlete } from '../lib/orgSecurity';
 import { useAthlete } from '../contexts/AthleteContext';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 import { softFill } from '../lib/warmSafe';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -82,6 +83,7 @@ type FilterType = 'all' | 'bulletins' | 'reports' | 'images' | 'videos' | 'docum
 export default function ResourcesScreen({ navigation, route }: any) {
   const { isParent } = useAthlete();
   const { athleteId: routeAthleteId, userId: routeUserId } = route.params || {};
+  const tabPad = useTabBarPadding();
 
   const [athleteId, setAthleteId] = useState<string | null>(routeAthleteId || null);
   // userId here represents the athlete's profile ID (for resource queries), not the logged-in user
@@ -742,6 +744,7 @@ export default function ResourcesScreen({ navigation, route }: any) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         style={styles.scrollView}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor="#1A1A1A" />

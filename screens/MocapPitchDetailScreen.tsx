@@ -10,6 +10,7 @@ import { STEEL, Segmented, fmt, steelStyles } from '../components/hitting/steel'
 import MotionStage, { type MotionStageHandle } from '../components/mocap/MotionStage';
 import { zoneOf } from '../components/mocap/report/model';
 import { ReportTab, EnergyTab, useReportModel } from '../components/mocap/report';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 type Tab = 'motion' | 'report' | 'energy';
 const TABS: { key: Tab; label: string }[] = [
@@ -173,6 +174,7 @@ function DetailBody(props: {
   const { model } = useReportModel(detail);
   const scores = { composite: model.composite, tier: model.tier };
   const [sheet, setSheet] = useState(false);
+  const tabPad = useTabBarPadding();
   // Energy is drawn from the saved curves; with none there is nothing to show, so no tab.
   const tabs = useMemo(() => (p.curves && Object.keys(p.curves).length ? TABS : TABS.filter((t) => t.key !== 'energy')), [p.curves]);
   const tab = tabs.some((t) => t.key === props.tab) ? props.tab : 'motion';
@@ -211,7 +213,7 @@ function DetailBody(props: {
       <ScrollView
         scrollEnabled={!(props.scrollLocked && tab === 'motion')}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={[{ paddingBottom: 40 }, tabPad]}
         refreshControl={
           <RefreshControl refreshing={props.refreshing} onRefresh={props.onRefresh} tintColor={accent} colors={[accent]} />
         }

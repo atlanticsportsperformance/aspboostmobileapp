@@ -18,6 +18,7 @@ import { supabase } from '../lib/supabase';
 import { getAthleteWaivers, formatSignatureType, formatWaiverDate } from '../lib/waiverApi';
 import { SignedWaiver, PendingWaiver } from '../types/waiver';
 import WaiverSigningSheet from '../components/booking/WaiverSigningSheet';
+import { useTabBarPadding } from '../components/AthleteTabBar';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
@@ -41,6 +42,7 @@ export default function WaiversScreen({ navigation, route }: any) {
   // flow detects pending waivers and routes here. Athletes reaching this
   // screen from the profile menu get the normal (non-blocking) experience.
   const blocking: boolean = route?.params?.blocking === true;
+  const tabPad = useTabBarPadding();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -290,6 +292,7 @@ export default function WaiversScreen({ navigation, route }: any) {
 
       <ScrollView
         style={styles.content}
+        contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, type NavigationContainerRef } from '@react-navigation/native';
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { FABSheet, type FABMenuItem } from './FABMenu';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Athlete tab bar: Home · Book · Data · Mocap · More.
@@ -46,12 +49,44 @@ const MORE_ROUTES = new Set([
   'Profile', 'NotificationSettings', 'MembershipsPackages', 'Billing', 'Waivers', 'CompletedWorkout',
 ]);
 
+/**
+ * Bottom padding for a screen's main scroll content, so its last row can scroll up
+ * clear of the floating bar while the rest of the screen runs underneath it.
+ * Null (no change) for coaches and parents, who never get the bar.
+ */
+export function useTabBarPadding(): { paddingBottom: number } | null {
+  const { tabsActive } = useAthleteTabs();
+  const insets = useSafeAreaInsets();
+  return tabsActive ? { paddingBottom: athleteTabBarSpace(insets.bottom) + 8 } : null;
+}
+
 /** Space a screen must leave at the bottom so the bar never covers it. */
 export function athleteTabBarSpace(bottomInset: number) {
   return BAR_HEIGHT + barBottom(bottomInset) + 12;
 }
 
 const BAR_HEIGHT = 64;
+const LIQUID_GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable();
+
+/**
+ * What the bar is made of: Apple's liquid glass on iOS 26+, a dark blur on older iOS,
+ * and a dense dark fill on Android (where live blur is unreliable). Screens run full
+ * height underneath, so the content shows through.
+ */
+function BarGlass() {
+  if (LIQUID_GLASS) {
+    return <GlassView style={StyleSheet.absoluteFill} glassEffectStyle="regular" colorScheme="dark" />;
+  }
+  if (Platform.OS === 'ios') {
+    return (
+      <>
+        <BlurView style={StyleSheet.absoluteFill} tint="dark" intensity={60} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(18,20,24,0.45)' }]} />
+      </>
+    );
+  }
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(18,20,24,0.94)' }]} />;
+}
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 const barBottom = (bottomInset: number) => (bottomInset > 0 ? Math.max(bottomInset - 10, 12) : 12);
 
@@ -93,6 +128,7 @@ export default function AthleteTabBar({
       bottom: bottom - 4 * p,
     };
   });
+  const radiusAnim = useAnimatedStyle(() => ({ borderRadius: 32 - 9 * compact.value }));
   const tabAnim = useAnimatedStyle(() => ({
     minWidth: 58 - 18 * compact.value,
     paddingVertical: 6 - compact.value,
@@ -177,6 +213,9 @@ export default function AthleteTabBar({
   return (
     <>
       <Animated.View style={[styles.bar, barAnim]} accessibilityRole="tablist" onTouchEnd={onExpand}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.glassClip, radiusAnim]} pointerEvents="none">
+          <BarGlass />
+        </Animated.View>
         {tabs.map((t) => {
           const isOn = t.id === active;
           return (
@@ -220,9 +259,7 @@ const styles = StyleSheet.create({
     right: 14,
     height: BAR_HEIGHT,
     borderRadius: 32,
-    // The mockup blurs what is behind; without a native blur view, a denser fill reads the same.
-    backgroundColor: 'rgba(18,20,24,0.94)',
-    borderWidth: 1,
+    borderWidth: LIQUID_GLASS ? 0 : 1,
     borderColor: 'rgba(255,255,255,0.09)',
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -234,6 +271,7 @@ const styles = StyleSheet.create({
     shadowRadius: 15,
     elevation: 12,
   },
+  glassClip: { overflow: 'hidden' },
   tab: {
     alignItems: 'center',
     paddingVertical: 6,
