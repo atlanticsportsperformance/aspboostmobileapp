@@ -1,7 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import './global.css';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, StyleSheet, Text, TextInput } from 'react-native';
+import { View, StyleSheet, Text, TextInput, Keyboard, Platform } from 'react-native';
 
 // Disable font scaling completely to prevent iOS accessibility large fonts from breaking layouts.
 Text.defaultProps = Text.defaultProps || {};
@@ -24,7 +24,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AthleteProvider } from './contexts/AthleteContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AthleteTabsProvider, useAthleteTabs } from './contexts/AthleteTabsContext';
-import AthleteTabBar, { ATHLETE_TAB_ROUTES, athleteTabBarSpace } from './components/AthleteTabBar';
+import AthleteTabBar, { showsAthleteTabBar, athleteTabBarSpace } from './components/AthleteTabBar';
 import LaunchSplash from './components/LaunchSplash';
 import {
   setupNotificationListeners,
@@ -222,7 +222,17 @@ function AppContent() {
   // Login after an athlete signs out and a coach/parent signs in on the same phone.
   const athleteTabsShown =
     !!session && rolesResolved && !isStaff && !isParentAccount && stackRoutes.names.includes('Dashboard');
-  const showAthleteTabBar = navReady && athleteTabsShown && ATHLETE_TAB_ROUTES.has(stackRoutes.current);
+  // The bar steps aside while the keyboard is up, so text fields (chat composer,
+  // forms) sit right on the keyboard instead of above an empty gap.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const a = Keyboard.addListener(showEvt, () => setKeyboardUp(true));
+    const b = Keyboard.addListener(hideEvt, () => setKeyboardUp(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  const showAthleteTabBar = navReady && athleteTabsShown && !keyboardUp && showsAthleteTabBar(stackRoutes.current);
   const bottomInset = initialWindowMetrics?.insets.bottom ?? 0;
   const { setTabsActive } = useAthleteTabs();
   useEffect(() => setTabsActive(athleteTabsShown), [athleteTabsShown, setTabsActive]);
@@ -246,7 +256,7 @@ function AppContent() {
               contentStyle: {
                 backgroundColor: '#0A0A0A',
                 // Leave room for the floating athlete tab bar on the screens that show it.
-                paddingBottom: athleteTabsShown && ATHLETE_TAB_ROUTES.has(route.name) ? athleteTabBarSpace(bottomInset) : 0,
+                paddingBottom: athleteTabsShown && !keyboardUp && showsAthleteTabBar(route.name) ? athleteTabBarSpace(bottomInset) : 0,
               },
             })}
             initialRouteName="Loading"

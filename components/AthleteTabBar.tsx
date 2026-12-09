@@ -15,28 +15,35 @@ import { useAthleteTabs } from '../contexts/AthleteTabsContext';
  * so the home feed stays mounted and does not reload.
  */
 
-/** Routes that show the bar (athlete stack only). Deeper screens hide it. */
-export const ATHLETE_TAB_ROUTES = new Set([
-  'Dashboard',
-  'Booking',
-  'MocapSessions',
-  'Performance',
-  'PitchingHub',
-  'PitchingPerformance',
-  'HittingPerformance',
-  'ForceProfile',
-  'Workload',
-  'ArmCareHub',
-  'Leaderboard',
-  'Resources',
+/**
+ * The bar shows on every athlete screen except these: before sign-in, and the
+ * focused flows where leaving mid-way would lose work (live workout logging,
+ * the Activ5 arm care exam, rack mode).
+ */
+const NO_TAB_BAR_ROUTES = new Set([
+  'Loading',
+  'Login',
+  'UpdatePassword',
+  'WorkoutLogger',
+  'ArmCareWizard',
+  'RackSetup',
+  'RackMode',
+  'RackPinExit',
 ]);
+
+export function showsAthleteTabBar(routeName: string) {
+  return !!routeName && !NO_TAB_BAR_ROUTES.has(routeName);
+}
 
 const DATA_ROUTES = new Set([
   'Performance', 'PitchingHub', 'PitchingPerformance', 'PitchingSession', 'PitchingTrends',
   'HittingPerformance', 'HittingSession', 'HittingTrends', 'BattedBallTrends', 'PairedDataTrends',
   'ForceProfile', 'TestDetail',
 ]);
-const MORE_ROUTES = new Set(['Messages', 'Workload', 'ArmCareHub', 'ArmCare', 'ArmCareWizard', 'Resources', 'Leaderboard']);
+const MORE_ROUTES = new Set([
+  'Messages', 'Workload', 'ArmCareHub', 'ArmCare', 'ArmCareWizard', 'Resources', 'Leaderboard',
+  'Profile', 'NotificationSettings', 'MembershipsPackages', 'Billing', 'Waivers', 'CompletedWorkout',
+]);
 
 /** Space a screen must leave at the bottom so the bar never covers it. */
 export function athleteTabBarSpace(bottomInset: number) {
