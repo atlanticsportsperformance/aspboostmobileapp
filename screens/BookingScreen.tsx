@@ -12,7 +12,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import {
@@ -41,6 +40,7 @@ import WaiverSigningSheet from '../components/booking/WaiverSigningSheet';
 import { checkPendingWaivers } from '../lib/waiverApi';
 import { PendingWaiver } from '../types/waiver';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader } from '../components/hitting/steel';
 
 type RootStackParamList = {
   Booking: { athleteId?: string };
@@ -670,17 +670,7 @@ export default function BookingScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={styles.backIcon}>‹</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Book a Class</Text>
-        <View style={styles.headerPlaceholder} />
-      </View>
+      <ScreenHeader title="Book a Class" onBack={() => navigation.goBack()} />
 
       {/* Month Navigation */}
       <View style={styles.monthNav}>
@@ -721,13 +711,11 @@ export default function BookingScreen() {
               activeOpacity={0.7}
             >
               {isSelected ? (
-                <LinearGradient
-                  colors={['#9BDDFF', '#7BC5F0']}
-                  style={styles.dateButtonSelected}
-                >
+                <View style={styles.dateButtonSelected}>
                   <Text style={styles.dayNameSelected}>{DAY_NAMES[index]}</Text>
                   <Text style={styles.dayNumberSelected}>{date.getDate()}</Text>
-                </LinearGradient>
+                  {isTodayDate && <View style={styles.todayDot} />}
+                </View>
               ) : (
                 <View style={[styles.dateButtonInner, isDimmed && styles.dateButtonInnerDimmed]}>
                   <Text style={[styles.dayName, isDimmed && styles.dayNameDimmed]}>{DAY_NAMES[index]}</Text>
@@ -768,12 +756,12 @@ export default function BookingScreen() {
           accessibilityLabel="Show only remote sessions"
         >
           {remoteOnly ? (
-            <LinearGradient colors={['#9BDDFF', '#7BC5F0']} style={styles.categoryPillGradient}>
+            <View style={styles.categoryPillGradient}>
               <View style={styles.remotePillInner}>
-                <Ionicons name="videocam" size={13} color="#000" />
+                <Ionicons name="videocam" size={13} color="#fff" />
                 <Text style={styles.categoryTextSelected}>Remote</Text>
               </View>
-            </LinearGradient>
+            </View>
           ) : (
             <View style={styles.remotePillRow}>
               <Ionicons name="videocam-outline" size={13} color="#9BDDFF" />
@@ -791,12 +779,9 @@ export default function BookingScreen() {
           onPress={() => setSelectedCategory('all')}
         >
           {selectedCategory === 'all' ? (
-            <LinearGradient
-              colors={['#9BDDFF', '#7BC5F0']}
-              style={styles.categoryPillGradient}
-            >
+            <View style={styles.categoryPillGradient}>
               <Text style={styles.categoryTextSelected}>All Classes</Text>
-            </LinearGradient>
+            </View>
           ) : (
             <Text style={styles.categoryText}>All Classes</Text>
           )}
@@ -812,12 +797,9 @@ export default function BookingScreen() {
             onPress={() => setSelectedCategory(cat.name)}
           >
             {selectedCategory === cat.name ? (
-              <LinearGradient
-                colors={['#9BDDFF', '#7BC5F0']}
-                style={styles.categoryPillGradient}
-              >
+              <View style={styles.categoryPillGradient}>
                 <Text style={styles.categoryTextSelected}>{cat.name}</Text>
-              </LinearGradient>
+              </View>
             ) : (
               <Text style={styles.categoryText}>{cat.name}</Text>
             )}
@@ -868,7 +850,7 @@ export default function BookingScreen() {
           Object.keys(groupedEvents).map((dateKey) => (
             <View key={dateKey}>
               <View style={styles.dateHeader}>
-                <Text style={styles.dateHeaderText}>{formatDateHeader(dateKey)}</Text>
+                <Text style={styles.dateHeaderText}>{formatDateHeader(dateKey).toUpperCase()}</Text>
                 <Text style={styles.dateHeaderCount}>
                   {groupedEvents[dateKey].length} class{groupedEvents[dateKey].length !== 1 ? 'es' : ''}
                 </Text>
@@ -956,155 +938,37 @@ export default function BookingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0A0A0A',
-  },
+  container: { flex: 1, backgroundColor: STEEL.bg },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  backIcon: {
-    fontSize: 28,
-    color: '#9BDDFF',
-    fontWeight: '300',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  headerPlaceholder: {
-    width: 40,
-  },
-  monthNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    gap: 24,
-  },
-  navArrow: {
-    width: 32,
-    height: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  navArrowText: {
-    fontSize: 20,
-    color: '#FFFFFF',
-    fontWeight: '300',
-  },
-  monthText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  weekPicker: {
-    flexDirection: 'row',
-    paddingHorizontal: 8,
-    marginBottom: 16,
-  },
-  dateButton: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  dateButtonDimmed: {
-    opacity: 0.4,
-  },
-  dateButtonInner: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
-    minWidth: 44,
-  },
-  dateButtonInnerDimmed: {
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-  },
-  dateButtonSelected: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    minWidth: 44,
-    shadowColor: '#9BDDFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-  },
-  dayName: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: '#9CA3AF',
-    marginBottom: 4,
-  },
-  dayNameDimmed: {
-    color: '#525252',
-  },
-  dayNameSelected: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: '#0A0A0A',
-    marginBottom: 4,
-  },
-  dayNumber: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  dayNumberDimmed: {
-    color: '#737373',
-  },
-  dayNumberSelected: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0A0A0A',
-  },
-  todayDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#9BDDFF',
-    marginTop: 4,
-  },
-  categoryScroll: {
-    flexGrow: 0,
-    marginBottom: 16,
-  },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+  navArrow: { width: 34, height: 34, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
+  navArrowText: { fontSize: 20, color: STEEL.sub, fontWeight: '400', marginTop: -2 },
+  monthText: { fontSize: 17, fontWeight: '800', color: '#fff', letterSpacing: -0.3 },
+  weekPicker: { flexDirection: 'row', paddingHorizontal: 13, gap: 6 },
+  dateButton: { flex: 1 },
+  dateButtonDimmed: { opacity: 0.35 },
+  dateButtonInner: { alignItems: 'center', paddingTop: 8, paddingBottom: 9, backgroundColor: STEEL.card, borderRadius: 12, borderWidth: 1, borderColor: STEEL.rule },
+  dateButtonInnerDimmed: { backgroundColor: STEEL.card },
+  dateButtonSelected: { alignItems: 'center', paddingTop: 8, paddingBottom: 9, backgroundColor: '#1b2430', borderRadius: 12, borderWidth: 1, borderColor: STEEL.force },
+  dayName: { fontSize: 10.5, fontWeight: '700', color: STEEL.mute, letterSpacing: 0.4, marginBottom: 2 },
+  dayNameDimmed: { color: STEEL.mute },
+  dayNameSelected: { fontSize: 10.5, fontWeight: '700', color: STEEL.sub, letterSpacing: 0.4, marginBottom: 2 },
+  dayNumber: { fontSize: 19, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] },
+  dayNumberDimmed: { color: '#fff' },
+  dayNumberSelected: { fontSize: 19, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] },
+  todayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: STEEL.force, marginTop: 4 },
+  categoryScroll: { flexGrow: 0, marginBottom: 4 },
   categoryContent: {
     paddingHorizontal: 16,
     paddingVertical: 4,
     gap: 8,
     alignItems: 'center',
   },
-  remotePillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
+  remotePillRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 8 },
   remotePillInner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1114,37 +978,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 0,
   },
-  categoryPill: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  categoryPillSelected: {
-    borderWidth: 0,
-  },
-  categoryPillGradient: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  categoryText: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#9CA3AF',
-    textAlign: 'center',
-  },
-  categoryTextSelected: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#0A0A0A',
-    textAlign: 'center',
-  },
+  categoryPill: { borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: STEEL.rule, backgroundColor: STEEL.card, justifyContent: 'center', alignItems: 'center' },
+  categoryPillSelected: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
+  categoryPillGradient: { paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
+  categoryText: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 12.5, fontWeight: '700', color: STEEL.sub, textAlign: 'center' },
+  categoryTextSelected: { fontSize: 12.5, fontWeight: '700', color: '#fff', textAlign: 'center' },
   eventsList: {
     flex: 1,
   },
@@ -1160,38 +998,10 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     alignItems: 'center',
   },
-  emptyText: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  dateHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    marginTop: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(155, 221, 255, 0.2)',
-  },
-  dateHeaderText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#9BDDFF',
-  },
-  dateHeaderCount: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  listModeIndicator: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  listModeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: 'rgba(155, 221, 255, 0.6)',
-  },
+  emptyText: { fontSize: 14, color: STEEL.mute },
+  dateHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 18, paddingBottom: 6, marginTop: 14, borderTopWidth: 1, borderTopColor: STEEL.hair },
+  dateHeaderText: { color: '#e5e7eb', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  dateHeaderCount: { fontSize: 11, fontWeight: '600', color: STEEL.mute },
+  listModeIndicator: { paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center' },
+  listModeText: { fontSize: 12, fontWeight: '600', color: STEEL.mute },
 });

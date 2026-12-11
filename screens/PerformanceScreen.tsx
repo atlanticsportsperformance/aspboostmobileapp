@@ -25,8 +25,9 @@ import { getUnreadMessagesCount } from '../lib/unreadMessages';
 import { useAthlete } from '../contexts/AthleteContext';
 import { armScoreZone, colorFor } from '../lib/armcare/zones';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
-import { glowColor, glowOpacity, softFill } from '../lib/warmSafe';
+import { glowColor, glowOpacity } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Segmented } from '../components/hitting/steel';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -115,7 +116,7 @@ interface DetectedMetric {
 const METRIC_COLORS = [
   '#3B82F6', // blue
   '#EF4444', // red
-  '#F59E0B', // amber
+  '#9BDDFF', // ice
   '#10B981', // emerald
   '#8B5CF6', // violet
   '#EC4899', // pink
@@ -139,7 +140,7 @@ function getColorForMetric(metricId: string): string {
   // Special types
   if (id.includes('distance')) return '#10B981';
   if (id.includes('time')) return '#8B5CF6';
-  if (id.includes('weight')) return '#F59E0B';
+  if (id.includes('weight')) return '#9BDDFF';
 
   // Hash-based fallback
   let hash = 0;
@@ -753,35 +754,17 @@ export default function PerformanceScreen({ route, navigation }: any) {
 
   return (
     <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Performance</Text>
-          <Text style={styles.headerSubtitle}>Track your maxes and progress</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Performance" subtitle="Track your maxes and progress" onBack={() => navigation.goBack()} />
 
-      {/* View Toggle */}
-      <View style={styles.toggleContainer}>
-        <TouchableOpacity
-          style={[styles.toggleButton, viewMode === 'personalRecords' && styles.toggleButtonActive]}
-          onPress={() => setViewMode('personalRecords')}
-        >
-          <Text style={[styles.toggleText, viewMode === 'personalRecords' && styles.toggleTextActive]}>
-            Personal Records
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleButton, viewMode === 'exerciseHistory' && styles.toggleButtonActive]}
-          onPress={() => setViewMode('exerciseHistory')}
-        >
-          <Text style={[styles.toggleText, viewMode === 'exerciseHistory' && styles.toggleTextActive]}>
-            Exercise History
-          </Text>
-        </TouchableOpacity>
+      <View style={styles.segWrap}>
+        <Segmented
+          options={[
+            { key: 'personalRecords', label: 'Personal Records' },
+            { key: 'exerciseHistory', label: 'Exercise History' },
+          ]}
+          value={viewMode}
+          onChange={setViewMode}
+        />
       </View>
 
       <CohortChips cohort={cohort} navigation={navigation} athleteId={athleteId} />
@@ -1415,7 +1398,7 @@ function PersonalRecordsView({
           )}
         </View>
         <TouchableOpacity style={styles.addButton} onPress={onAdd}>
-          <Ionicons name="add" size={24} color="#000" />
+          <Ionicons name="add" size={24} color={STEEL.force} />
         </TouchableOpacity>
       </View>
 
@@ -1432,7 +1415,10 @@ function PersonalRecordsView({
           {/* Global Metrics Section */}
           {globalMaxes.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>● GLOBAL METRICS</Text>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>GLOBAL METRICS</Text>
+                <Text style={styles.sectionCount}>{globalMaxes.length}</Text>
+              </View>
               {globalMaxes.map(max => (
                 <MaxCard
                   key={max.id}
@@ -1452,7 +1438,10 @@ function PersonalRecordsView({
           {/* Exercise PRs Section */}
           {exerciseMaxes.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>● EXERCISE PRs</Text>
+              <View style={[styles.sectionHead, globalMaxes.length > 0 && styles.sectionHeadRule]}>
+                <Text style={styles.sectionTitle}>EXERCISE PRs</Text>
+                <Text style={styles.sectionCount}>{exerciseMaxes.length}</Text>
+              </View>
               {exerciseMaxes.map(max => (
                 <MaxCard
                   key={max.id}
@@ -1492,23 +1481,25 @@ function CohortChips({ cohort, navigation, athleteId }: {
   const armColor = colorFor(armScoreZone(cohort.armScore!));
 
   return (
-    <View style={styles.cohortStrip}>
-      {hasArm && (
-        <TouchableOpacity
-          style={[styles.cohortChip, { borderLeftColor: armColor }]}
-          onPress={() => navigation.navigate('ArmCare', { athleteId })}
-        >
-          <Text style={styles.cohortChipLabel}>ArmScore</Text>
-          <Text style={styles.cohortChipValue}>
-            {cohort.armScore!.toFixed(0)}
-            <Text style={styles.cohortChipUnit}> /100</Text>
-          </Text>
-          {cohort.armScoreDate && (
-            <Text style={styles.cohortChipCtx}>{timeAgo(cohort.armScoreDate)}</Text>
-          )}
-        </TouchableOpacity>
-      )}
-    </View>
+    <TouchableOpacity
+      style={styles.cohortStrip}
+      onPress={() => navigation.navigate('ArmCare', { athleteId })}
+      activeOpacity={0.7}
+    >
+      <View>
+        <Text style={styles.cohortChipLabel}>ARMSCORE</Text>
+        <Text style={[styles.cohortChipValue, { color: armColor }]}>
+          {cohort.armScore!.toFixed(0)}
+          <Text style={styles.cohortChipUnit}> /100</Text>
+        </Text>
+      </View>
+      <View style={styles.cohortRight}>
+        {cohort.armScoreDate && (
+          <Text style={styles.cohortChipCtx}>{timeAgo(cohort.armScoreDate)}</Text>
+        )}
+        <Ionicons name="chevron-forward" size={16} color={STEEL.mute} />
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -1588,59 +1579,60 @@ function MaxCard({
           <View style={styles.maxCardBadges}>
             {!isGlobal && (
               <View style={styles.badgeBlue}>
-                <Text style={styles.badgeBlueText}>{metricName}</Text>
+                <Text style={styles.badgeBlueText}>{metricName.toUpperCase()}</Text>
               </View>
             )}
             {isGlobal && (
               <View style={styles.badgePurple}>
-                <Text style={styles.badgePurpleText}>Global</Text>
+                <Text style={styles.badgePurpleText}>GLOBAL</Text>
               </View>
             )}
             {max.source === 'logged' && (
               <View style={styles.badgeGreen}>
-                <Text style={styles.badgeGreenText}>Auto</Text>
+                <Text style={styles.badgeGreenText}>AUTO</Text>
               </View>
             )}
+            <Text style={styles.maxCardDate}>
+              {formatDate(max.achieved_on)}
+              {max.verified_by_coach && (
+                <Text style={styles.maxCardVerified}> · ✓ Verified</Text>
+              )}
+            </Text>
           </View>
+        </View>
+        <View style={styles.maxCardValueCol}>
+          <Text style={styles.maxCardValue}>{max.max_value.toFixed(1)}</Text>
+          <Text style={styles.maxCardReps}>
+            {unit.toUpperCase()}
+            {max.reps_at_max ? ` · ${max.reps_at_max} ${max.reps_at_max === 1 ? 'REP' : 'REPS'}` : ''}
+          </Text>
         </View>
       </View>
 
-      <View style={styles.maxCardBody}>
-        <Text style={styles.maxCardValue}>
-          {max.max_value.toFixed(1)} {unit}
-          {max.reps_at_max && <Text style={styles.maxCardReps}> ({max.reps_at_max} reps)</Text>}
+      {showE1RM && (
+        <Text style={styles.maxCardE1RM}>
+          e1RM <Text style={styles.maxCardE1RMValue}>{stats!.e1RM} {unit}</Text> · {stats!.e1RMWeight} × {stats!.e1RMReps}
         </Text>
-        {showE1RM && (
-          <Text style={styles.maxCardE1RM}>
-            e1RM {stats!.e1RM} {unit} · {stats!.e1RMWeight} × {stats!.e1RMReps}
-          </Text>
-        )}
-        <Text style={styles.maxCardDate}>
-          {formatDate(max.achieved_on)}
-          {max.verified_by_coach && (
-            <Text style={styles.maxCardVerified}> ✓ Verified</Text>
-          )}
-        </Text>
-        {max.notes && (
-          <Text style={styles.maxCardNotes} numberOfLines={1}>{max.notes}</Text>
-        )}
-        {showSparkline && (
-          <View style={styles.maxCardSparkline}>
-            <Sparkline values={stats!.sparkline} width={SCREEN_WIDTH - 80} height={32} />
-          </View>
-        )}
-      </View>
+      )}
+      {max.notes && (
+        <Text style={styles.maxCardNotes} numberOfLines={1}>{max.notes}</Text>
+      )}
+      {showSparkline && (
+        <View style={styles.maxCardSparkline}>
+          <Sparkline values={stats!.sparkline} width={SCREEN_WIDTH - 32} height={32} />
+        </View>
+      )}
 
       <View style={styles.maxCardActions}>
         {!max.verified_by_coach && (
-          <TouchableOpacity style={styles.actionButtonVerify} onPress={onVerify}>
+          <TouchableOpacity onPress={onVerify} hitSlop={8}>
             <Text style={styles.actionButtonVerifyText}>Verify</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={styles.actionButtonEdit} onPress={onEdit}>
+        <TouchableOpacity onPress={onEdit} hitSlop={8}>
           <Text style={styles.actionButtonEditText}>Edit</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionButtonDelete} onPress={onDelete}>
+        <TouchableOpacity onPress={onDelete} hitSlop={8}>
           <Text style={styles.actionButtonDeleteText}>Delete</Text>
         </TouchableOpacity>
       </View>
@@ -2031,10 +2023,10 @@ function ExercisePerformanceCard({
   // Get category badge
   const categoryBadge = exercise.categories?.[0] || 'other';
   const categoryColors: Record<string, string> = {
-    throwing: '#3B82F6',
-    hitting: '#EF4444',
-    strength_conditioning: '#F59E0B',
-    other: '#6B7280',
+    throwing: STEEL.force,
+    hitting: STEEL.sub,
+    strength_conditioning: STEEL.sub,
+    other: STEEL.mute,
   };
 
   if (loading) {
@@ -2053,29 +2045,26 @@ function ExercisePerformanceCard({
       {/* Header */}
       <View style={styles.exerciseCardHeader}>
         <Text style={styles.exerciseCardTitle}>{exercise.name}</Text>
-        <View style={[styles.categoryBadge, { backgroundColor: softFill(categoryColors[categoryBadge], '30') }]}>
+        <View style={styles.categoryBadge}>
           <Text style={[styles.categoryBadgeText, { color: categoryColors[categoryBadge] }]}>
-            {categoryBadge === 'strength_conditioning' ? 'S&C' : categoryBadge.charAt(0).toUpperCase() + categoryBadge.slice(1)}
+            {categoryBadge === 'strength_conditioning' ? 'S&C' : categoryBadge.toUpperCase()}
           </Text>
         </View>
       </View>
 
-      {/* PRs Section */}
+      {/* PRs — up to three as a KPI row */}
       {prs.length > 0 && (
         <View style={styles.prSection}>
-          <View style={styles.prHeader}>
-            <Ionicons name="star" size={14} color="#F59E0B" />
-            <Text style={styles.prHeaderText}>Personal Records</Text>
-          </View>
-          {prs.slice(0, 3).map((pr, idx) => {
-            const metricLabel = formatMetricLabel(pr.metric_id);
-            return (
-              <View key={idx} style={styles.prItem}>
-                <Text style={styles.prMetric}>{metricLabel}: {pr.max_value.toFixed(1)}</Text>
-                <Text style={styles.prDate}>{timeAgo(pr.achieved_on)}</Text>
-              </View>
-            );
-          })}
+          {prs.slice(0, 3).map((pr, idx) => (
+            <View key={idx} style={styles.prItem}>
+              <Text style={styles.prMetric} numberOfLines={1}>{formatMetricLabel(pr.metric_id).toUpperCase()} PR</Text>
+              <Text style={styles.prValue}>{pr.max_value.toFixed(1)}</Text>
+              <Text style={styles.prDate}>{timeAgo(pr.achieved_on)}</Text>
+            </View>
+          ))}
+          {prs.length < 3 && Array.from({ length: 3 - Math.min(prs.length, 3) }).map((_, i) => (
+            <View key={`pad${i}`} style={styles.prItem} />
+          ))}
         </View>
       )}
 
@@ -2083,13 +2072,13 @@ function ExercisePerformanceCard({
       {hasVolumeData && hasMetricData && (
         <View style={styles.chartTabs}>
           <TouchableOpacity
-            style={[styles.chartTab, activeTab === 'volume' && styles.chartTabActiveVolume]}
+            style={[styles.chartTab, activeTab === 'volume' && styles.chartTabActive]}
             onPress={() => setActiveTab('volume')}
           >
             <Text style={[styles.chartTabText, activeTab === 'volume' && styles.chartTabTextActive]}>Volume</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.chartTab, activeTab === 'metrics' && styles.chartTabActiveMetrics]}
+            style={[styles.chartTab, activeTab === 'metrics' && styles.chartTabActive]}
             onPress={() => setActiveTab('metrics')}
           >
             <Text style={[styles.chartTabText, activeTab === 'metrics' && styles.chartTabTextActive]}>Metrics</Text>
@@ -2104,7 +2093,7 @@ function ExercisePerformanceCard({
             <LineChart
               data={chartData}
               dataKey="volume"
-              color="#F59E0B"
+              color={STEEL.force}
               label="Volume (lbs)"
             />
           ) : activeTab === 'metrics' && hasMetricData ? (
@@ -2117,7 +2106,7 @@ function ExercisePerformanceCard({
             <LineChart
               data={chartData}
               dataKey="volume"
-              color="#F59E0B"
+              color={STEEL.force}
               label="Volume (lbs)"
             />
           ) : (
@@ -2218,7 +2207,7 @@ function LineChart({
 }) {
   const [selectedPoint, setSelectedPoint] = useState<{ x: number; y: number; date: string; value: number } | null>(null);
 
-  const width = SCREEN_WIDTH - 80;
+  const width = SCREEN_WIDTH - 66;
   const height = 150;
   const padding = { top: 20, right: 10, bottom: 30, left: 50 };
   const chartWidth = width - padding.left - padding.right;
@@ -2381,7 +2370,7 @@ function MultiLineChart({
     value: number;
   } | null>(null);
 
-  const width = SCREEN_WIDTH - 80;
+  const width = SCREEN_WIDTH - 66;
   const height = 150;
   const padding = { top: 20, right: 10, bottom: 30, left: 50 };
   const chartWidth = width - padding.left - padding.right;
@@ -2562,10 +2551,7 @@ function MultiLineChart({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0A0A0A',
-  },
+  container: { flex: 1, backgroundColor: STEEL.bg },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -2576,98 +2562,19 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 14,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-  },
-  backButton: {
-    padding: 8,
-    marginRight: 8,
-  },
-  headerText: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  toggleContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginVertical: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    padding: 4,
-  },
-  toggleButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  toggleButtonActive: {
-    backgroundColor: '#9BDDFF',
-  },
-  toggleText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  toggleTextActive: {
-    color: '#000',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 16,
-  },
-  searchAddRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 12,
-  },
-  searchContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  searchInput: {
-    flex: 1,
-    color: '#fff',
-    fontSize: 14,
-    marginLeft: 8,
-  },
-  addButton: {
-    backgroundColor: '#9BDDFF',
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    marginBottom: 12,
-    marginTop: 8,
-  },
+  content: { flex: 1, paddingHorizontal: 16 },
+  searchAddRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 18, marginTop: 14, marginBottom: 18, borderTopWidth: 1, borderTopColor: STEEL.hair },
+  searchContainer: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', backgroundColor: STEEL.card, borderRadius: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: STEEL.rule },
+  searchInput: { flex: 1, color: '#fff', fontSize: 14.5, marginLeft: 8 },
+  addButton: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: STEEL.force, justifyContent: 'center', alignItems: 'center' },
+  sectionTitle: { color: '#e5e7eb', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 },
+  sectionHeadRule: { marginTop: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: STEEL.hair },
+  sectionCount: { color: STEEL.mute, fontSize: 11, fontWeight: '600' },
+  segWrap: { paddingHorizontal: 16, paddingTop: 10 },
+  cohortRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  maxCardValueCol: { alignItems: 'flex-end' },
+  maxCardE1RMValue: { color: '#fff', fontWeight: '800' },
   emptyState: {
     alignItems: 'center',
     paddingVertical: 60,
@@ -2688,148 +2595,29 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 32,
   },
-  maxCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  maxCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  maxCardInfo: {
-    flex: 1,
-  },
-  maxCardExercise: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#fff',
-    marginBottom: 6,
-  },
-  maxCardBadges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  badgeBlue: {
-    backgroundColor: 'rgba(59,130,246,0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  badgeBlueText: {
-    fontSize: 10,
-    color: '#93C5FD',
-    fontWeight: '600',
-  },
-  badgePurple: {
-    backgroundColor: 'rgba(139,92,246,0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  badgePurpleText: {
-    fontSize: 10,
-    color: '#C4B5FD',
-    fontWeight: '600',
-  },
-  badgeGreen: {
-    backgroundColor: 'rgba(34,197,94,0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  badgeGreenText: {
-    fontSize: 10,
-    color: '#86EFAC',
-    fontWeight: '600',
-  },
-  maxCardBody: {
-    marginBottom: 8,
-  },
-  maxCardValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  maxCardReps: {
-    fontSize: 14,
-    fontWeight: '400',
-    color: '#9CA3AF',
-  },
-  maxCardDate: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 4,
-  },
-  maxCardVerified: {
-    color: '#4ADE80',
-    fontWeight: '600',
-  },
-  maxCardNotes: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 4,
-    fontStyle: 'italic',
-  },
-  cohortStrip: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  cohortChip: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderLeftWidth: 3,
-    borderRadius: 12,
-    padding: 10,
-    gap: 3,
-  },
-  cohortChipLabel: {
-    fontSize: 9,
-    color: '#6B7280',
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  cohortChipValue: {
-    fontSize: 16,
-    color: '#fff',
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    lineHeight: 18,
-  },
-  cohortChipUnit: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '600',
-  },
-  cohortChipCtx: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  maxCardE1RM: {
-    fontSize: 11,
-    color: '#FCD34D',
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    marginTop: 6,
-  },
-  maxCardSparkline: {
-    marginTop: 10,
-    marginBottom: 2,
-  },
+  maxCard: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: STEEL.rule },
+  maxCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  maxCardInfo: { flex: 1 },
+  maxCardExercise: { fontSize: 16, fontWeight: '700', color: '#fff', letterSpacing: -0.2, marginBottom: 6 },
+  maxCardBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  badgeBlue: { borderWidth: 1, borderColor: 'rgba(155,221,255,0.35)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
+  badgeBlueText: { fontSize: 10, color: STEEL.force, fontWeight: '800', letterSpacing: 0.6 },
+  badgePurple: { borderWidth: 1, borderColor: 'rgba(167,139,250,0.35)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
+  badgePurpleText: { fontSize: 10, color: STEEL.purple, fontWeight: '800', letterSpacing: 0.6 },
+  badgeGreen: { borderWidth: 1, borderColor: STEEL.hair, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
+  badgeGreenText: { fontSize: 10, color: STEEL.sub, fontWeight: '800', letterSpacing: 0.6 },
+  maxCardValue: { fontSize: 28, lineHeight: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  maxCardReps: { fontSize: 11, fontWeight: '700', color: STEEL.mute, marginTop: 3 },
+  maxCardDate: { fontSize: 12, fontWeight: '600', color: STEEL.sub },
+  maxCardVerified: { color: STEEL.good, fontWeight: '700' },
+  maxCardNotes: { fontSize: 12, color: STEEL.mute, marginTop: 6, fontStyle: 'italic' },
+  cohortStrip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
+  cohortChipLabel: { fontSize: 10, color: STEEL.mute, fontWeight: '800', letterSpacing: 1.3 },
+  cohortChipValue: { fontSize: 22, color: '#fff', fontWeight: '800', letterSpacing: -0.5, marginTop: 3, fontVariant: ['tabular-nums'] },
+  cohortChipUnit: { fontSize: 11, color: STEEL.mute, fontWeight: '700', letterSpacing: 0 },
+  cohortChipCtx: { fontSize: 11, color: STEEL.mute, fontWeight: '600' },
+  maxCardE1RM: { fontSize: 12, color: STEEL.sub, fontWeight: '600', marginTop: 8 },
+  maxCardSparkline: { marginTop: 10 },
   sessionsTable: {
     marginTop: 14,
     paddingTop: 12,
@@ -2881,52 +2669,15 @@ const styles = StyleSheet.create({
   sessionsTablePR: {
     flex: 0.9,
     fontSize: 11,
-    color: '#FCD34D',
+    color: '#ffffff',
     fontWeight: '800',
     letterSpacing: 0.3,
     textAlign: 'right',
   },
-  maxCardActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
-  },
-  actionButtonVerify: {
-    backgroundColor: 'rgba(34,197,94,0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  actionButtonVerifyText: {
-    fontSize: 12,
-    color: '#4ADE80',
-    fontWeight: '600',
-  },
-  actionButtonEdit: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  actionButtonEditText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    fontWeight: '600',
-  },
-  actionButtonDelete: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  actionButtonDeleteText: {
-    fontSize: 12,
-    color: '#EF4444',
-    fontWeight: '600',
-  },
+  maxCardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 18, marginTop: 10 },
+  actionButtonVerifyText: { fontSize: 12.5, color: STEEL.good, fontWeight: '700' },
+  actionButtonEditText: { fontSize: 12.5, color: STEEL.sub, fontWeight: '700' },
+  actionButtonDeleteText: { fontSize: 12.5, color: STEEL.bad, fontWeight: '700' },
   // Modal styles
   modalOverlay: {
     flex: 1,
@@ -3300,117 +3051,40 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   // Exercise History styles
-  timeRangeContainer: {
-    flexDirection: 'row',
-    marginBottom: 12,
-    gap: 8,
-  },
-  timeRangeButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  timeRangeButtonActive: {
-    backgroundColor: '#3B82F6',
-  },
-  timeRangeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  timeRangeTextActive: {
-    color: '#fff',
-  },
-  categoryContainer: {
-    marginBottom: 12,
-  },
-  categoryButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  categoryButtonActive: {
-    backgroundColor: '#3B82F6',
-    borderColor: '#3B82F6',
-  },
-  categoryText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  categoryTextActive: {
-    color: '#fff',
-  },
-  exerciseDropdown: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    marginBottom: 8,
-  },
+  timeRangeContainer: { flexDirection: 'row', gap: 8, marginTop: 14, paddingTop: 18, marginBottom: 8, borderTopWidth: 1, borderTopColor: STEEL.hair },
+  timeRangeButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule },
+  timeRangeButtonActive: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
+  timeRangeText: { fontSize: 12.5, fontWeight: '700', color: STEEL.sub },
+  timeRangeTextActive: { color: '#fff' },
+  categoryContainer: { marginBottom: 12, flexGrow: 0 },
+  categoryButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule, marginRight: 8 },
+  categoryButtonActive: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
+  categoryText: { fontSize: 12.5, fontWeight: '700', color: STEEL.sub },
+  categoryTextActive: { color: '#fff' },
+  exerciseDropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: STEEL.card, borderRadius: 12, height: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: STEEL.rule, marginBottom: 8 },
   exerciseDropdownLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
     gap: 8,
   },
-  exerciseDropdownText: {
-    fontSize: 14,
-    color: '#9CA3AF',
-  },
+  exerciseDropdownText: { fontSize: 14, color: STEEL.sub },
   exerciseDropdownRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  exerciseCountBadge: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  exerciseCountText: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '600',
-  },
-  dropdownContent: {
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  dropdownSearchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 8,
-  },
+  exerciseCountBadge: { backgroundColor: '#1b2430', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  exerciseCountText: { fontSize: 11.5, color: '#fff', fontWeight: '800', fontVariant: ['tabular-nums'] },
+  dropdownContent: { backgroundColor: STEEL.card, borderRadius: 12, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: STEEL.rule },
+  dropdownSearchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: STEEL.bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 8, borderWidth: 1, borderColor: STEEL.rule },
   dropdownSearchInput: {
     flex: 1,
     color: '#fff',
     fontSize: 13,
     marginLeft: 8,
   },
-  dropdownCount: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginBottom: 8,
-  },
+  dropdownCount: { fontSize: 11, color: STEEL.mute, marginBottom: 8 },
   dropdownList: {
     maxHeight: 200,
   },
@@ -3422,138 +3096,38 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     gap: 10,
   },
-  dropdownItemSelected: {
-    backgroundColor: 'rgba(155,221,255,0.1)',
-  },
-  dropdownCheckbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  dropdownItemSelected: { backgroundColor: '#1b2430' },
+  dropdownCheckbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: STEEL.hair, justifyContent: 'center', alignItems: 'center' },
   dropdownCheckboxSelected: {
     backgroundColor: '#9BDDFF',
     borderColor: '#9BDDFF',
   },
-  dropdownItemText: {
-    fontSize: 14,
-    color: '#D1D5DB',
-  },
-  dropdownItemTextSelected: {
-    color: '#9BDDFF',
-    fontWeight: '600',
-  },
+  dropdownItemText: { fontSize: 14, color: STEEL.day },
+  dropdownItemTextSelected: { color: '#fff', fontWeight: '700' },
   selectedPillsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
     marginBottom: 16,
   },
-  selectedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(155,221,255,0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(155,221,255,0.3)',
-  },
-  selectedPillText: {
-    fontSize: 12,
-    color: '#9BDDFF',
-    fontWeight: '500',
-  },
+  selectedPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: STEEL.card, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, gap: 6, borderWidth: 1, borderColor: 'rgba(155,221,255,0.35)' },
+  selectedPillText: { fontSize: 12, color: STEEL.force, fontWeight: '700' },
   // Exercise Card styles
-  exerciseCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  exerciseCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  exerciseCardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#fff',
-    flex: 1,
-  },
-  categoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  categoryBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  prSection: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#f59e0b',
-  },
-  prHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  prHeaderText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#F59E0B',
-  },
-  prItem: {
-    marginBottom: 4,
-  },
-  prMetric: {
-    fontSize: 13,
-    color: '#fff',
-    fontWeight: '500',
-  },
-  prDate: {
-    fontSize: 11,
-    color: '#9CA3AF',
-  },
-  chartTabs: {
-    flexDirection: 'row',
-    marginBottom: 12,
-    gap: 8,
-  },
-  chartTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  chartTabActiveVolume: {
-    backgroundColor: '#F59E0B',
-  },
-  chartTabActiveMetrics: {
-    backgroundColor: '#3B82F6',
-  },
-  chartTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  chartTabTextActive: {
-    color: '#fff',
-  },
+  exerciseCard: { backgroundColor: STEEL.card, borderRadius: 16, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: STEEL.rule },
+  exerciseCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  exerciseCardTitle: { fontSize: 17, fontWeight: '800', color: '#fff', letterSpacing: -0.3, flex: 1 },
+  categoryBadge: { borderWidth: 1, borderColor: STEEL.hair, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
+  categoryBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  prSection: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+  prItem: { flex: 1, gap: 3 },
+  prMetric: { fontSize: 10, color: STEEL.mute, fontWeight: '800', letterSpacing: 1.3 },
+  prDate: { fontSize: 10.5, color: STEEL.mute, fontWeight: '600' },
+  prValue: { fontSize: 22, lineHeight: 24, color: '#fff', fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  chartTabActive: { backgroundColor: '#1b2430' },
+  chartTabs: { flexDirection: 'row', backgroundColor: STEEL.bg, borderRadius: 999, padding: 3, marginBottom: 12 },
+  chartTab: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
+  chartTabText: { fontSize: 12, fontWeight: '700', color: STEEL.sub },
+  chartTabTextActive: { color: '#fff' },
   chartContainer: {
     marginTop: 8,
   },
@@ -3561,10 +3135,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 30,
   },
-  noChartDataText: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
+  noChartDataText: { fontSize: 13, color: STEEL.mute },
   chartLegend: {
     flexDirection: 'row',
     flexWrap: 'wrap',

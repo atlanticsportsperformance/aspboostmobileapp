@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { BookableEvent, formatEventTime } from '../../types/booking';
 
@@ -39,14 +38,11 @@ export default function EventRow({
           activeOpacity={isPast ? 1 : 0.8}
           disabled={isPast}
         >
-          <LinearGradient
-            colors={isPast ? ['#6B7280', '#4B5563'] : ['#9BDDFF', '#7BC5F0']}
-            style={styles.reservedGradient}
-          >
+          <View style={[styles.reservedGradient, isPast && styles.attendedFill]}>
             <Text style={[styles.reservedText, isPast && styles.pastReservedText]}>
               {isPast ? 'Attended' : 'Reserved'}
             </Text>
-          </LinearGradient>
+          </View>
         </TouchableOpacity>
       );
     }
@@ -55,7 +51,7 @@ export default function EventRow({
     if (isPast) {
       return (
         <View style={[styles.reserveButton, styles.pastButton]}>
-          <Text style={styles.pastText}>Event Passed</Text>
+          <Text style={styles.pastText}>Passed</Text>
         </View>
       );
     }
@@ -112,201 +108,84 @@ export default function EventRow({
     );
   };
 
+  const [clock, meridiem] = formatEventTime(event.startTime).split(/\s+/);
+
   return (
     <View style={styles.container}>
-      {/* Left side - Time and Coach */}
+      {/* Time */}
       <View style={styles.leftSection}>
-        <Text style={styles.time}>{formatEventTime(event.startTime)}</Text>
-        <View style={styles.coachAvatar}>
-          {event.coachAvatar ? (
-            <Image
-              source={{ uri: event.coachAvatar }}
-              style={styles.avatarImage}
-            />
-          ) : (
-            <LinearGradient
-              colors={['#9BDDFF', '#7BC5F0']}
-              style={styles.avatarPlaceholder}
-            >
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
-                  stroke="#0A0A0A"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <Circle
-                  cx={12}
-                  cy={7}
-                  r={4}
-                  stroke="#0A0A0A"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-            </LinearGradient>
-          )}
-        </View>
+        <Text style={styles.time}>{clock}</Text>
+        {meridiem ? <Text style={styles.meridiem}>{meridiem}</Text> : null}
       </View>
 
-      {/* Center - Event details */}
+      {/* Coach */}
+      <View style={styles.coachAvatar}>
+        {event.coachAvatar ? (
+          <Image source={{ uri: event.coachAvatar }} style={styles.avatarImage} />
+        ) : (
+          <View style={styles.avatarPlaceholder}>
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
+                stroke="#9BDDFF"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Circle cx={12} cy={7} r={4} stroke="#9BDDFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </View>
+        )}
+      </View>
+
+      {/* Event details */}
       <View style={styles.centerSection}>
         <Text style={styles.title} numberOfLines={1}>
           {event.title}
         </Text>
-        <Text style={styles.coachName}>{event.coachName}</Text>
-        <Text style={styles.location}>{event.isRemote ? 'Video call' : event.location}</Text>
-        <Text style={styles.duration}>{event.durationMinutes} min.</Text>
+        <Text style={styles.coachName} numberOfLines={1}>{event.coachName}</Text>
+        <Text style={styles.location} numberOfLines={1}>
+          {event.isRemote ? 'Video call' : event.location} · {event.durationMinutes} min
+        </Text>
       </View>
 
-      {/* Right side - Button */}
+      {/* Button */}
       <View style={styles.rightSection}>{renderButton()}</View>
     </View>
   );
 }
 
+const ICE = '#9BDDFF';
+const CARD = '#0c1016';
+const RULE = 'rgba(255,255,255,0.07)';
+const HAIR = 'rgba(255,255,255,0.12)';
+
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-  },
-  leftSection: {
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  time: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 8,
-  },
-  coachAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  avatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  avatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  centerSection: {
-    flex: 1,
-    marginRight: 12,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  coachName: {
-    fontSize: 12,
-    color: '#D1D5DB',
-    marginBottom: 2,
-  },
-  location: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginBottom: 2,
-  },
-  duration: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  rightSection: {
-    justifyContent: 'center',
-  },
-  reserveButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: '#9BDDFF',
-    borderRadius: 8,
-    backgroundColor: 'transparent',
-  },
-  reserveText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#9BDDFF',
-  },
-  reservedButton: {
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  reservedGradient: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  reservedText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#0A0A0A',
-  },
-  fullButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    opacity: 0.5,
-  },
-  fullText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#6B7280',
-  },
-  pastButton: {
-    backgroundColor: 'rgba(107, 114, 128, 0.2)',
-    borderColor: 'rgba(107, 114, 128, 0.4)',
-    opacity: 0.7,
-  },
-  pastText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  pastReservedText: {
-    color: '#FFFFFF',
-  },
-  // Booking window blocked - amber/warning style
-  windowBlockedButton: {
-    backgroundColor: 'rgba(255,255,255,0.05)',  // amber-500 with 15% opacity
-    borderColor: '#f59e0b',       // amber-500 with 40% opacity
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    maxWidth: 100,
-  },
-  windowBlockedText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#FBBF24',  // amber-400
-    textAlign: 'center',
-  },
-  gatedButton: {
-    backgroundColor: 'rgba(155, 221, 255, 0.12)',
-    borderColor: 'rgba(155, 221, 255, 0.4)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    maxWidth: 100,
-  },
-  gatedText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#9BDDFF',
-    textAlign: 'center',
-  },
+  container: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: RULE },
+  leftSection: { width: 54 },
+  time: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  meridiem: { fontSize: 10, fontWeight: '800', color: '#6b7280', letterSpacing: 1, marginTop: 1 },
+  coachAvatar: { width: 34, height: 34, borderRadius: 17, overflow: 'hidden' },
+  avatarImage: { width: 34, height: 34, borderRadius: 17 },
+  avatarPlaceholder: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#1b2430', borderWidth: 1, borderColor: '#2a3442', justifyContent: 'center', alignItems: 'center' },
+  centerSection: { flex: 1, minWidth: 0 },
+  title: { fontSize: 14.5, fontWeight: '700', color: '#FFFFFF' },
+  coachName: { fontSize: 12, color: '#9ca3af', marginTop: 2 },
+  location: { fontSize: 11.5, color: '#6b7280', marginTop: 1 },
+  rightSection: { justifyContent: 'center' },
+  reserveButton: { paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: ICE, borderRadius: 999, backgroundColor: 'transparent', alignItems: 'center' },
+  reserveText: { fontSize: 12.5, fontWeight: '800', color: ICE },
+  reservedButton: { borderRadius: 999, overflow: 'hidden' },
+  reservedGradient: { paddingHorizontal: 14, paddingVertical: 8, backgroundColor: ICE, alignItems: 'center' },
+  attendedFill: { backgroundColor: '#1b2430' },
+  reservedText: { fontSize: 12.5, fontWeight: '800', color: '#000' },
+  fullButton: { borderColor: HAIR },
+  fullText: { fontSize: 12.5, fontWeight: '800', color: '#9ca3af' },
+  pastButton: { borderColor: RULE, backgroundColor: CARD },
+  pastText: { fontSize: 12.5, fontWeight: '800', color: '#4b5563' },
+  pastReservedText: { color: '#9ca3af' },
+  windowBlockedButton: { borderColor: HAIR, paddingHorizontal: 10, paddingVertical: 6, maxWidth: 104, borderRadius: 12 },
+  windowBlockedText: { fontSize: 10.5, fontWeight: '700', color: '#9ca3af', textAlign: 'center' },
+  gatedButton: { borderColor: 'rgba(167,139,250,0.45)', paddingHorizontal: 10, paddingVertical: 6, maxWidth: 104 },
+  gatedText: { fontSize: 11, fontWeight: '800', color: '#a78bfa', textAlign: 'center' },
 });
