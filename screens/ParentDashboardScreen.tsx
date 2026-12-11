@@ -18,6 +18,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
+import { getMetricBest, getMetricLatest } from '../lib/athleteMetrics';
 import { loadForceProfileMetrics } from '../lib/force-profile';
 import { performLogout } from '../lib/logout';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -818,132 +819,39 @@ export default function ParentDashboardScreen({ navigation }: any) {
   }
 
   async function fetchHittingData(athleteIdParam: string) {
-    // Select only the columns actually used below (was select('*'), which pulled
-    // every column of every swing ever recorded over cellular just to compute maxes).
-    // Run the three independent queries in parallel, mirroring DashboardScreen.
-    const [blastResult, hittraxSessionsResult, fullSwingResult] = await Promise.all([
-      supabase
-        .from('blast_swings')
-        .select('recorded_date, recorded_time, metrics')
-        .eq('athlete_id', athleteIdParam)
-        .order('recorded_date', { ascending: false })
-        .order('recorded_time', { ascending: false }),
-      supabase
-        .from('hittrax_sessions')
-        .select('id, session_date')
-        .eq('athlete_id', athleteIdParam)
-        .order('session_date', { ascending: false }),
-      supabase
-        .from('fullswing_sessions')
-        .select('id, session_date, max_bat_speed, max_exit_velocity, max_distance')
-        .eq('athlete_id', athleteIdParam)
-        .order('session_date', { ascending: false }),
+    // Every device through the one metric list — same numbers as the athlete's own app.
+    const [batBest, evBest, distBest, batLatest, evLatest, distLatest] = await Promise.all([
+      getMetricBest(supabase, athleteIdParam, 'bat_speed'),
+      getMetricBest(supabase, athleteIdParam, 'exit_velo'),
+      getMetricBest(supabase, athleteIdParam, 'distance'),
+      getMetricLatest(supabase, athleteIdParam, 'bat_speed'),
+      getMetricLatest(supabase, athleteIdParam, 'exit_velo'),
+      getMetricLatest(supabase, athleteIdParam, 'distance'),
     ]);
 
-    const blastSwings = blastResult.data;
-    const hittraxSessions = hittraxSessionsResult.data;
-    const fullSwingSessions = fullSwingResult.data;
-
-    const hittraxSessionIds = hittraxSessions?.map((s) => s.id) || [];
-    const { data: hittraxSwings } = hittraxSessionIds.length > 0
-      ? await supabase
-          .from('hittrax_swings')
-          .select('session_id, exit_velocity, distance, swing_timestamp')
-          .in('session_id', hittraxSessionIds)
-          .order('swing_timestamp', { ascending: false })
-      : { data: null };
-
-    let maxBatSpeed = { value: 0, date: '' };
-    let maxExitVelo = { value: 0, date: '' };
-    let maxDistance = { value: 0, date: '' };
-
-    if (blastSwings && blastSwings.length > 0) {
-      for (const swing of blastSwings) {
-        const batSpeed = parseFloat(swing.metrics?.swing_speed?.value || '0');
-        if (batSpeed > maxBatSpeed.value) {
-          maxBatSpeed = { value: batSpeed, date: swing.recorded_date };
-        }
-      }
-    }
-
-    if (hittraxSwings && hittraxSwings.length > 0) {
-      for (const swing of hittraxSwings) {
-        const exitVelo = parseFloat(swing.exit_velocity || '0');
-        const distance = parseFloat(swing.distance || '0');
-
-        if (exitVelo > maxExitVelo.value) {
-          const session = hittraxSessions?.find((s) => s.id === swing.session_id);
-          maxExitVelo = { value: exitVelo, date: session?.session_date || '' };
-        }
-        if (distance > maxDistance.value) {
-          const session = hittraxSessions?.find((s) => s.id === swing.session_id);
-          maxDistance = { value: distance, date: session?.session_date || '' };
-        }
-      }
-    }
-
-    // Process Full Swing sessions for bat speed, exit velocity, and distance
-    if (fullSwingSessions && fullSwingSessions.length > 0) {
-      for (const session of fullSwingSessions) {
-        const batSpeed = session.max_bat_speed || 0;
-        const exitVelo = session.max_exit_velocity || 0;
-        const distance = session.max_distance || 0;
-
-        if (batSpeed > maxBatSpeed.value) {
-          maxBatSpeed = { value: batSpeed, date: session.session_date };
-        }
-        if (exitVelo > maxExitVelo.value) {
-          maxExitVelo = { value: exitVelo, date: session.session_date };
-        }
-        if (distance > maxDistance.value) {
-          maxDistance = { value: distance, date: session.session_date };
-        }
-      }
-    }
-
-    const latestBatSpeed = blastSwings && blastSwings.length > 0
-      ? parseFloat(blastSwings[0].metrics?.swing_speed?.value || '0')
-      : fullSwingSessions && fullSwingSessions.length > 0
-        ? fullSwingSessions[0].max_bat_speed || 0
-        : 0;
-    const latestExitVelo = hittraxSwings && hittraxSwings.length > 0
-      ? parseFloat(hittraxSwings[0].exit_velocity || '0')
-      : fullSwingSessions && fullSwingSessions.length > 0
-        ? fullSwingSessions[0].max_exit_velocity || 0
-        : 0;
-    const latestDistance = hittraxSwings && hittraxSwings.length > 0
-      ? parseFloat(hittraxSwings[0].distance || '0')
-      : fullSwingSessions && fullSwingSessions.length > 0
-        ? fullSwingSessions[0].max_distance || 0
-        : 0;
-
-    const latestTimestamp = blastSwings && blastSwings.length > 0
-      ? `${blastSwings[0].recorded_date} ${blastSwings[0].recorded_time}`
-      : hittraxSwings && hittraxSwings.length > 0
-        ? hittraxSwings[0].swing_timestamp
-        : fullSwingSessions && fullSwingSessions.length > 0
-          ? fullSwingSessions[0].session_date
-          : null;
-
-    const hasAnyHittingData = maxBatSpeed.value > 0 || maxExitVelo.value > 0 || maxDistance.value > 0;
-
-    if (hasAnyHittingData) {
-      setHittingData({
-        prs: {
-          bat_speed: maxBatSpeed.value > 0 ? maxBatSpeed : undefined,
-          exit_velocity: maxExitVelo.value > 0 ? maxExitVelo : undefined,
-          distance: maxDistance.value > 0 ? maxDistance : undefined,
-        },
-        latest: {
-          bat_speed: latestBatSpeed || undefined,
-          exit_velocity: latestExitVelo || undefined,
-          distance: latestDistance || undefined,
-          timestamp: latestTimestamp || undefined,
-        },
-      });
-    } else {
+    if (!batBest && !evBest && !distBest) {
       setHittingData(null);
+      return;
     }
+
+    // recorded_on is a plain date; noon keeps it on the same day in every time zone.
+    const pr = (b: { value: number; date: string } | null) =>
+      b ? { value: b.value, date: `${b.date}T12:00:00` } : undefined;
+    const latestDates = [batLatest?.date, evLatest?.date, distLatest?.date].filter(Boolean) as string[];
+
+    setHittingData({
+      prs: {
+        bat_speed: pr(batBest),
+        exit_velocity: pr(evBest),
+        distance: pr(distBest),
+      },
+      latest: {
+        bat_speed: batLatest?.value ?? undefined,
+        exit_velocity: evLatest?.value ?? undefined,
+        distance: distLatest?.value ?? undefined,
+        timestamp: latestDates.length ? `${latestDates.sort()[latestDates.length - 1]}T12:00:00` : undefined,
+      },
+    });
   }
 
   async function fetchArmCareData(athleteIdParam: string) {
@@ -1095,14 +1003,9 @@ export default function ParentDashboardScreen({ navigation }: any) {
       return;
     }
 
-    let maxVelo = { value: 0, date: '' };
-    for (const pitch of pitches) {
-      const velo = parseFloat(pitch.rel_speed || '0');
-      if (velo > maxVelo.value) {
-        const session = sessions.find(s => s.id === pitch.session_id);
-        maxVelo = { value: velo, date: session?.game_date_utc || pitch.created_at };
-      }
-    }
+    // All-time velo PR across every device (TrackMan, mocap, logged maxes).
+    const veloBest = await getMetricBest(supabase, athleteIdParam, 'pitch_velo');
+    const maxVelo = veloBest ? { value: veloBest.value, date: `${veloBest.date}T12:00:00` } : { value: 0, date: '' };
 
     const mostRecentSession = sessions[0];
     const recentPitches = pitches.filter(p => p.session_id === mostRecentSession.id);
@@ -1261,41 +1164,25 @@ export default function ParentDashboardScreen({ navigation }: any) {
 
   async function fetchBodyweightData(athleteIdParam: string) {
     try {
-      const { data: cmjTests, error } = await supabase
-        .from('cmj_tests')
-        .select('*')
+      // Latest two weigh-ins from any device (VALD jumps, ArmCare, ...).
+      const { data, error } = await supabase
+        .from('athlete_metric_values')
+        .select('value, recorded_on')
         .eq('athlete_id', athleteIdParam)
-        .order('created_at', { ascending: false })
+        .eq('metric', 'body_weight')
+        .order('recorded_on', { ascending: false })
         .limit(2);
 
-      if (error) {
+      if (error || !data || data.length === 0) {
         setBodyweightData(null);
         return;
       }
 
-      if (cmjTests && cmjTests.length > 0) {
-        const test = cmjTests[0];
-        const currentWeight = test.body_weight_trial_value;
-
-        if (!currentWeight) {
-          setBodyweightData(null);
-          return;
-        }
-
-        const previousTest = cmjTests.length > 1 ? cmjTests[1] : null;
-        const previousWeight = previousTest?.body_weight_trial_value || null;
-
-        const currentLbs = currentWeight * 2.20462;
-        const previousLbs = previousWeight ? previousWeight * 2.20462 : null;
-
-        setBodyweightData({
-          current: currentLbs,
-          previous: previousLbs,
-          date: cmjTests[0].created_at,
-        });
-      } else {
-        setBodyweightData(null);
-      }
+      setBodyweightData({
+        current: Number(data[0].value),
+        previous: data.length > 1 ? Number(data[1].value) : null,
+        date: `${data[0].recorded_on}T12:00:00`,
+      });
     } catch {
       setBodyweightData(null);
     }

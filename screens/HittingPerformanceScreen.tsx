@@ -13,6 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Polyline } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
+import { daysAgoDate, getMetricBest, getMetricValues, type MetricName, type MetricPoint } from '../lib/athleteMetrics';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
 import { getUnreadMessagesCount } from '../lib/unreadMessages';
 import { useAthlete } from '../contexts/AthleteContext';
@@ -499,137 +500,69 @@ export default function HittingPerformanceScreen({ navigation, route }: any) {
       const now = new Date();
       const last30: Window = { start: new Date(now.getTime() - 30 * DAY_MS), end: new Date(now.getTime() + DAY_MS) };
       const prior30: Window = { start: new Date(now.getTime() - 60 * DAY_MS), end: last30.start };
+      const since = daysAgoDate(61);
 
-      interface BlastSwing {
-        bat_speed: number | null;
-        recorded_date: string | null;
-        attack_angle: number | null;
-        on_plane_efficiency: number | null;
-      }
-      interface HittraxSession {
-        id: string;
-        session_date: string | null;
-      }
-      interface HittraxSwing {
-        session_id: string;
-        exit_velocity: number | null;
-        distance: number | null;
-        launch_angle: number | null;
-        horizontal_angle: number | null;
-      }
-
-      const [{ data: athleteRow }, blastSwings, hittraxSessions, fullSwingSessions] = await Promise.all([
+      // Values come from the one metric list (every device), so they match the
+      // web app; swing/session counts stay per device.
+      const recent = (m: MetricName) => getMetricValues(supabase, id, m, { since });
+      const [
+        { data: athleteRow },
+        batPR, evPR, distPR,
+        evs, las, dists, sprays, bats, attacks, onPlanes,
+        { count: blastCount },
+        { data: hittraxSessions },
+        { count: fullSwingSessionCount },
+      ] = await Promise.all([
         supabase.from('athletes').select('play_level').eq('id', id).maybeSingle(),
-        fetchAllPaginated<BlastSwing>(
-          () => supabase.from('blast_swings'),
-          'bat_speed, recorded_date, attack_angle, on_plane_efficiency',
-          [{ column: 'athlete_id', value: id }],
-          'recorded_date',
-          false
-        ),
-        fetchAllPaginated<HittraxSession>(
-          () => supabase.from('hittrax_sessions'),
-          'id, session_date',
-          [{ column: 'athlete_id', value: id }],
-          'session_date',
-          false
-        ),
-        fetchAllPaginated<FullSwingSession>(
-          () => supabase.from('fullswing_sessions'),
-          'id, session_date, total_swings, contact_swings, avg_bat_speed, max_bat_speed, avg_exit_velocity, max_exit_velocity, avg_launch_angle, avg_distance, max_distance, hard_hit_count',
-          [{ column: 'athlete_id', value: id }],
-          'session_date',
-          false
-        ),
+        getMetricBest(supabase, id, 'bat_speed'),
+        getMetricBest(supabase, id, 'exit_velo'),
+        getMetricBest(supabase, id, 'distance'),
+        recent('exit_velo'), recent('launch_angle'), recent('distance'), recent('spray_angle'),
+        recent('bat_speed'), recent('attack_angle'), recent('on_plane_efficiency'),
+        supabase.from('blast_swings').select('id', { count: 'exact', head: true }).eq('athlete_id', id),
+        supabase.from('hittrax_sessions').select('id').eq('athlete_id', id).limit(10000),
+        supabase.from('fullswing_sessions').select('id', { count: 'exact', head: true }).eq('athlete_id', id),
       ]);
 
-      const sessionIds = hittraxSessions.map((s) => s.id);
-      const sessionDate = new Map(hittraxSessions.map((s) => [s.id, dayDate(s.session_date)]));
-
-      // ALL HitTrax swings once: PRs + both 30-day windows
-      const hittraxSwings =
-        sessionIds.length > 0
-          ? await fetchAllPaginated<HittraxSwing>(
-              () => supabase.from('hittrax_swings'),
-              'session_id, exit_velocity, distance, launch_angle, horizontal_angle',
-              [{ column: 'session_id', value: sessionIds, operator: 'in' }],
-              'created_at',
-              false
-            )
-          : [];
-      const contact = hittraxSwings.filter((s) => isNum(s.exit_velocity) && s.exit_velocity > 0);
-
-      const fsEVmax = fullSwingSessions.map((s) => s.max_exit_velocity).filter(isNum);
-      const fsDistMax = fullSwingSessions.map((s) => s.max_distance).filter((d): d is number => isNum(d) && d > 0);
-      const exitVeloPR = maxOf([...contact.map((s) => s.exit_velocity!), ...fsEVmax]);
-      const distancePR = maxOf([
-        ...contact.map((s) => s.distance).filter((d): d is number => isNum(d) && d > 0),
-        ...fsDistMax,
-      ]);
-      const batSpeedPR = maxOf([
-        ...blastSwings.map((s) => s.bat_speed).filter((v): v is number => isNum(v) && v > 0),
-        ...fullSwingSessions.map((s) => s.max_bat_speed).filter((v): v is number => isNum(v) && v > 0),
-      ]);
-
-      // Weighted mean across HitTrax swings (weight 1 each) and Full Swing session averages (weight = swing count)
-      const blend = (htVals: number[], fs: { v: number | null; n: number | null }[]) => {
-        let sum = htVals.reduce((a, b) => a + b, 0);
-        let n = htVals.length;
-        for (const { v, n: w } of fs) {
-          if (isNum(v) && isNum(w) && w > 0) {
-            sum += v * w;
-            n += w;
-          }
-        }
-        return n > 0 ? sum / n : null;
-      };
+      const sessionIds = (hittraxSessions || []).map((s: { id: string }) => s.id);
+      let hittraxSwingCount = 0;
+      if (sessionIds.length > 0) {
+        const { count } = await supabase
+          .from('hittrax_swings')
+          .select('id', { count: 'exact', head: true })
+          .in('session_id', sessionIds);
+        hittraxSwingCount = count || 0;
+      }
 
       const windowStats = (w: Window): WindowStats => {
-        const ht = contact.filter((s) => inWin(sessionDate.get(s.session_id) ?? null, w));
-        const fs = fullSwingSessions.filter((s) => inWin(dayDate(s.session_date), w));
-        const bl = blastSwings.filter((s) => inWin(dayDate(s.recorded_date), w));
-
-        const evs = ht.map((s) => s.exit_velocity!);
-        const las = ht.map((s) => s.launch_angle).filter(isNum);
-        const dists = ht.map((s) => s.distance).filter((d): d is number => isNum(d) && d > 0);
-
-        // Hard-hit %: HitTrax swings + Full Swing hard_hit_count / contact_swings
-        let hhNum = evs.filter((v) => v >= HARD_HIT_MPH).length;
-        let hhDen = evs.length;
-        for (const s of fs) {
-          if (isNum(s.contact_swings) && s.contact_swings > 0 && isNum(s.hard_hit_count)) {
-            hhNum += s.hard_hit_count;
-            hhDen += s.contact_swings;
-          }
-        }
-
-        const blastBat = bl.map((s) => s.bat_speed).filter((v): v is number => isNum(v) && v > 0);
-
+        const vals = (pts: MetricPoint[]) => pts.filter((p) => inWin(dayDate(p.recorded_on), w)).map((p) => p.value);
+        const ev = vals(evs);
+        const la = vals(las);
         return {
-          avgEV: blend(evs, fs.map((s) => ({ v: s.avg_exit_velocity, n: s.contact_swings }))),
-          hardHitPct: hhDen > 0 ? (hhNum / hhDen) * 100 : null,
-          avgLA: blend(las, fs.map((s) => ({ v: s.avg_launch_angle, n: s.contact_swings }))),
-          sweetSpotPct: las.length > 0 ? (las.filter((a) => a >= SWEET_SPOT[0] && a <= SWEET_SPOT[1]).length / las.length) * 100 : null,
-          avgDist: blend(dists, fs.map((s) => ({ v: s.avg_distance, n: s.contact_swings }))),
-          avgSpray: avg(ht.map((s) => s.horizontal_angle).filter(isNum)),
-          avgBatSpeed: blend(blastBat, fs.map((s) => ({ v: s.avg_bat_speed, n: s.total_swings }))),
-          avgAttackAngle: avg(bl.map((s) => s.attack_angle).filter(isNum)),
-          avgOnPlane: avg(bl.map((s) => s.on_plane_efficiency).filter(isNum)),
+          avgEV: avg(ev),
+          hardHitPct: ev.length > 0 ? (ev.filter((v) => v >= HARD_HIT_MPH).length / ev.length) * 100 : null,
+          avgLA: avg(la),
+          sweetSpotPct: la.length > 0 ? (la.filter((a) => a >= SWEET_SPOT[0] && a <= SWEET_SPOT[1]).length / la.length) * 100 : null,
+          avgDist: avg(vals(dists)),
+          avgSpray: avg(vals(sprays)),
+          avgBatSpeed: avg(vals(bats)),
+          avgAttackAngle: avg(vals(attacks)),
+          avgOnPlane: avg(vals(onPlanes)),
         };
       };
 
       if (!isMountedRef.current) return;
       setOverviewStats({
-        blastSwingsAllTime: blastSwings.length,
-        hittraxSwingsAllTime: hittraxSwings.length,
-        batSpeedPR,
-        exitVeloPR,
-        distancePR,
+        blastSwingsAllTime: blastCount || 0,
+        hittraxSwingsAllTime: hittraxSwingCount,
+        batSpeedPR: batPR?.value ?? null,
+        exitVeloPR: evPR?.value ?? null,
+        distancePR: distPR?.value ?? null,
         last30: windowStats(last30),
         prior30: windowStats(prior30),
         playLevel: normalizePlayLevel((athleteRow as any)?.play_level),
-        hittraxSessionCount: hittraxSessions.length,
-        fullSwingSessionCount: fullSwingSessions.length,
+        hittraxSessionCount: sessionIds.length,
+        fullSwingSessionCount: fullSwingSessionCount || 0,
       });
     } catch (error) {
       console.error('Error fetching hitting overview:', error);

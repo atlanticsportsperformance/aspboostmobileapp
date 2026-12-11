@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
+import { getMetricBest } from '../lib/athleteMetrics';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
 import { getUnreadMessagesCount } from '../lib/unreadMessages';
 import { useAthlete } from '../contexts/AthleteContext';
@@ -330,9 +331,12 @@ export default function PitchingScreen({ navigation, route }: any) {
   }
 
   async function fetchPitchingData(id: string) {
-    const [pitches, athleteRes] = await Promise.all([
+    const [pitches, athleteRes, veloBest, spinBest] = await Promise.all([
       fetchAllPitches(id),
       supabase.from('athletes').select('play_level').eq('id', id).maybeSingle(),
+      // Headline PRs come from the one metric list (every device), matching the web app.
+      getMetricBest(supabase, id, 'pitch_velo'),
+      getMetricBest(supabase, id, 'spin_rate'),
     ]);
     if (isMountedRef.current) setPlayLevel((athleteRes.data as any)?.play_level ?? null);
 
@@ -421,8 +425,8 @@ export default function PitchingScreen({ navigation, route }: any) {
     setOverview({
       sessions: sessionIds.length,
       pitches: pitches.length,
-      maxVelo,
-      maxSpin,
+      maxVelo: veloBest?.value ?? maxVelo,
+      maxSpin: spinBest?.value ?? maxSpin,
       fbAvg30: avg(fb30),
       strikePct30: located30 > 0 ? (strikes30 / located30) * 100 : null,
       stuff30: avg(stuff),
