@@ -1230,18 +1230,6 @@ export default function PerformanceScreen({ route, navigation }: any) {
                 <Text style={[styles.fabMenuLabel, styles.fabMenuLabelActive]}>Performance</Text>
               </TouchableOpacity>
 
-              {/* ALWAYS SHOWN: Leaderboard */}
-              <TouchableOpacity
-                style={styles.fabMenuItem}
-                onPress={() => {
-                  setFabOpen(false);
-                  navigation.navigate('Leaderboard');
-                }}
-              >
-                <Ionicons name="trophy" size={20} color="#FFFFFF" />
-                <Text style={styles.fabMenuLabel}>Leaderboard</Text>
-              </TouchableOpacity>
-
               {/* CONDITIONAL: Hitting - only if hasHittingData */}
               {hasHittingData && (
                 <TouchableOpacity

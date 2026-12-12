@@ -45,7 +45,7 @@ const DATA_ROUTES = new Set([
   'ForceProfile', 'TestDetail',
 ]);
 const MORE_ROUTES = new Set([
-  'Messages', 'Workload', 'ArmCareHub', 'ArmCare', 'ArmCareWizard', 'Resources', 'Leaderboard',
+  'Messages', 'Workload', 'ArmCareHub', 'ArmCare', 'ArmCareWizard', 'Resources',
   'Profile', 'NotificationSettings', 'MembershipsPackages', 'Billing', 'Waivers', 'CompletedWorkout',
 ]);
 
@@ -180,7 +180,6 @@ export default function AthleteTabBar({
       ? [{ id: 'armcare', label: 'Arm Care', icon: 'arm-flex', iconFamily: 'material-community' as const, onPress: () => goTab('ArmCareHub', { athleteId }) }]
       : []),
     { id: 'resources', label: 'Notes/Resources', icon: 'document-text', badge: info.newResources, onPress: () => goTab('Resources', { athleteId, userId }) },
-    { id: 'leaderboard', label: 'Leaderboard', icon: 'trophy', onPress: () => goTab('Leaderboard') },
     {
       id: 'settings',
       label: 'Settings',
