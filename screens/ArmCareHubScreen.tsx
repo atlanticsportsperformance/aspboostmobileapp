@@ -4,12 +4,13 @@
  * Reached by tapping the "Arm Care" tile on PitchingHubScreen. Shows:
  *  1. Hero card: 4-test radar (last session's throwing-arm peaks) with the
  *     ArmScore in the center.
- *  2. "Start Exam" red CTA → wizard flow.
+ *  2. "Start Exam" solid ice CTA → wizard flow.
  *  3. Quick-stat chips: ER:IR ratio, Total Strength, SVR.
  *  4. "View History" secondary action → ArmCareScreen (full history /
  *     trends / zones / recovery).
  *
- * Theme: dark, red accent (#F87171 / #EF4444) matching the brand.
+ * Theme: steel kit (components/hitting/steel) — black ground, hairline
+ * sections, ice (#9BDDFF) chrome. Zone colours only encode data.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -23,7 +24,6 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Svg, { Circle, Path, Line } from 'react-native-svg';
@@ -37,11 +37,10 @@ import {
   totalStrengthZone,
   type Zone,
 } from '../lib/armcare/zones';
-import { softFill, softStroke } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader } from '../components/hitting/steel';
 
-const ACCENT = '#F87171';
-const ACCENT_DEEP = '#EF4444';
+const ICE = STEEL.force;
 
 // `testInstanceId` is optional and only present when the hub is opened
 // from a coach-prescribed test card on the dashboard. We hold onto it
@@ -213,29 +212,32 @@ export default function ArmCareHubScreen() {
     };
   }, [last, erIr]);
 
+  const subtitle =
+    !loading && last
+      ? `Last test · ${formatExamDate(last.exam_date)}${
+          last.weight_lbs != null
+            ? ` · Bodyweight ${Math.round(Number(last.weight_lbs))} lbs`
+            : ''
+        }`
+      : undefined;
+
   return (
     <SafeAreaView style={styles.safe} edges={tabPad ? ['top'] : ['top', 'bottom']}>
       <ScrollView
         contentContainerStyle={[styles.scroll, !canTakeExam && tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ICE} colors={[ICE]} progressBackgroundColor="#1A1A1A" />
         }
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <Pressable
-            onPress={() => navigation.goBack()}
-            hitSlop={12}
-            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.5 }]}
-          >
-            <Ionicons name="chevron-back" size={22} color="#9ca3af" />
-          </Pressable>
-          <View style={styles.eyebrowBadge}>
-            <Ionicons name="medical" size={11} color={ACCENT} />
-            <Text style={styles.eyebrowText}>ARM CARE</Text>
-          </View>
-          <View style={{ width: 36 }} />
+        {/* Header — steel kit. Bleeds out of the scroll padding so its own
+            16px inset lines up with the body. */}
+        <View style={styles.headerBleed}>
+          <ScreenHeader
+            title="Arm Care"
+            subtitle={subtitle}
+            onBack={() => navigation.goBack()}
+          />
         </View>
 
         <Animated.View
@@ -303,14 +305,16 @@ export default function ArmCareHubScreen() {
                   pressed && { opacity: 0.55 },
                 ]}
               >
-                <Ionicons name="trending-up" size={18} color={ACCENT} />
+                <View style={styles.viewHistoryIcon}>
+                  <Ionicons name="trending-up" size={17} color={ICE} />
+                </View>
                 <View style={styles.viewHistoryText}>
                   <Text style={styles.viewHistoryTitle}>View Full History</Text>
                   <Text style={styles.viewHistorySubtitle}>
                     Trends, recovery, ER/IR, SVR over time
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#4b5563" />
+                <Ionicons name="chevron-forward" size={18} color={STEEL.past} />
               </View>
             )}
           </Pressable>
@@ -322,41 +326,30 @@ export default function ArmCareHubScreen() {
       {/* Sticky footer: primary CTA + caption. Only rendered for users who
           may actually take the exam (athlete-self or coach acting) — parents
           and other viewers are read-only and never see this.
-          Outer View carries the shadow (shadows + overflow:hidden conflict).
-          LinearGradient IS the button surface; its own flex props center the
-          icon + text inline as direct children. No absolute positioning. */}
+          The button is a solid ice pill; icon + label sit inline. */}
       {canTakeExam && (
       <View style={[styles.footer, tabPad]}>
-        <View style={styles.startBtnShadow}>
-          <Pressable
-            onPress={() =>
-              athleteId &&
-              navigation.navigate('ArmCareWizard', {
-                athleteId,
-                coachActAs: params.coachActAs === true,
-                ...(testInstanceId ? { testInstanceId } : {}),
-              })
-            }
-            style={({ pressed }) => [
-              styles.startBtnPressTarget,
-              pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
-            ]}
-          >
-            <LinearGradient
-              colors={[ACCENT, ACCENT_DEEP]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.startBtnGradient}
-            >
-              <View style={styles.startBtnIconWrap}>
-                <Ionicons name="play" size={13} color="#fff" />
-              </View>
-              <Text style={styles.startBtnText}>
-                {last ? 'Start Exam' : 'Start Your First Exam'}
-              </Text>
-            </LinearGradient>
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={() =>
+            athleteId &&
+            navigation.navigate('ArmCareWizard', {
+              athleteId,
+              coachActAs: params.coachActAs === true,
+              ...(testInstanceId ? { testInstanceId } : {}),
+            })
+          }
+          style={({ pressed }) => [
+            styles.startBtnPress,
+            pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
+          ]}
+        >
+          <View style={styles.startBtn}>
+            <Ionicons name="play" size={14} color="#000" />
+            <Text style={styles.startBtnText}>
+              {last ? 'Start Exam' : 'Start Your First Exam'}
+            </Text>
+          </View>
+        </Pressable>
         <Text style={styles.ctaCaption}>
           Connect your Activ5 sensor and run the 4 strength tests.
         </Text>
@@ -397,8 +390,8 @@ function Hero({
   if (!last) {
     return (
       <View style={styles.heroEmptyWrap}>
-        <View style={[styles.iconWrap, { borderColor: softStroke(ACCENT, '44'), backgroundColor: softFill(ACCENT, '14') }]}>
-          <MaterialCommunityIcons name="arm-flex" size={28} color={ACCENT} />
+        <View style={styles.iconWrap}>
+          <MaterialCommunityIcons name="arm-flex" size={28} color={ICE} />
         </View>
         <Text style={styles.heroTitle}>No tests yet</Text>
         <Text style={styles.heroEmpty}>
@@ -421,14 +414,6 @@ function Hero({
       {/* Big ArmScore ring */}
       <ScoreRing armScore={armScore} ringColor={colorFor(zones.armScore)} />
       <Text style={styles.heroCenterCaption}>ARMSCORE</Text>
-      <Text style={styles.heroDate}>
-        Last test · {formatExamDate(last.exam_date)}
-      </Text>
-      {last.weight_lbs != null && (
-        <Text style={styles.heroBodyweight}>
-          Bodyweight {Math.round(Number(last.weight_lbs))} lbs
-        </Text>
-      )}
 
       {/* 4-test peaks — naked, evenly spaced */}
       <View style={styles.peakRow}>
@@ -442,7 +427,7 @@ function Hero({
 }
 
 // ─────────────────────────────────────────────────────────────
-// ScoreRing — large ArmScore number wrapped in a thin red ring
+// ScoreRing — large ArmScore number wrapped in a thin zone-coloured ring
 // ─────────────────────────────────────────────────────────────
 
 function ScoreRing({
@@ -514,7 +499,7 @@ function PeakNaked({
 
 // ─────────────────────────────────────────────────────────────
 // ArmScoreSparkline — tiny SVG line chart of recent ArmScores.
-// Uses the same red accent as the rest of the hub. Sessions are
+// Ice stroke, matching the steel kit chrome. Sessions are
 // passed in newest-first; we reverse for the x-axis so time runs
 // left → right.
 // ─────────────────────────────────────────────────────────────
@@ -574,7 +559,7 @@ function ArmScoreSparkline({ sessions }: { sessions: ArmCareSession[] }) {
           strokeWidth={1}
         />
         {/* Trend line */}
-        <Path d={d} stroke={ACCENT} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={d} stroke={ICE} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         {/* Per-session dots */}
         {points.map((v, i) => (
           <Circle
@@ -582,8 +567,8 @@ function ArmScoreSparkline({ sessions }: { sessions: ArmCareSession[] }) {
             cx={xFor(i)}
             cy={yFor(v)}
             r={i === lastIdx ? 3.5 : 2}
-            fill={i === lastIdx ? ACCENT : '#0A0A0A'}
-            stroke={ACCENT}
+            fill={i === lastIdx ? ICE : STEEL.bg}
+            stroke={ICE}
             strokeWidth={i === lastIdx ? 0 : 1.5}
           />
         ))}
@@ -671,40 +656,9 @@ function formatExamDate(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0A0A0A' },
-  scroll: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
-
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  eyebrowBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: softFill(ACCENT, '1F'),
-    borderWidth: 1,
-    borderColor: softStroke(ACCENT, '55'),
-  },
-  eyebrowText: {
-    color: ACCENT,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
+  safe: { flex: 1, backgroundColor: STEEL.bg },
+  scroll: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 16 },
+  headerBleed: { marginHorizontal: -16 },
 
   // Hero sits naked on the canvas — no fill, no border.
   hero: {
@@ -737,17 +691,6 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     fontWeight: '800',
     marginTop: 10,
-  },
-  heroDate: {
-    color: '#6b7280',
-    fontSize: 12,
-    marginTop: 4,
-  },
-  heroBodyweight: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 3,
   },
   scoreNumber: {
     color: '#fff',
@@ -790,10 +733,10 @@ const styles = StyleSheet.create({
 
   // Hairline used between sections instead of card boundaries.
   sectionRule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    marginTop: 16,
-    marginBottom: 14,
+    height: 1,
+    backgroundColor: STEEL.hair,
+    marginTop: 18,
+    marginBottom: 18,
   },
 
   iconWrap: {
@@ -803,58 +746,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    borderColor: STEEL.hair,
+    backgroundColor: 'transparent',
   },
 
   footer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 12,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: STEEL.bg,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.04)',
+    borderTopColor: STEEL.rule,
   },
-  // Start Exam button — outer wrap holds the shadow (no overflow:hidden so
-  // the shadow renders), inner LinearGradient IS the visible button with
-  // its own clipped rounded corners. Flex children are inline (no absolute).
-  startBtnShadow: {
+  // Start Exam — solid ice pill, black label.
+  startBtnPress: { alignSelf: 'stretch' },
+  startBtn: {
     alignSelf: 'stretch',
-    borderRadius: 18,
-    shadowColor: '#000', // a red glow under the button reads brown on black
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  startBtnPressTarget: {
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  startBtnGradient: {
-    height: 56,
-    borderRadius: 18,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: ICE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
     paddingHorizontal: 20,
   },
-  startBtnIconWrap: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
   startBtnText: {
-    color: '#fff',
-    fontSize: 16,
+    color: '#000',
+    fontSize: 15.5,
     fontWeight: '800',
-    letterSpacing: 0.4,
   },
   ctaCaption: {
-    color: '#6b7280',
-    fontSize: 11,
+    color: STEEL.mute,
+    fontSize: 11.5,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -887,15 +811,15 @@ const styles = StyleSheet.create({
 
   trendHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 14,
   },
   trendEyebrow: {
-    color: '#9ca3af',
-    fontSize: 10,
+    color: '#e5e7eb',
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1.5,
+    letterSpacing: 2,
   },
   trendCount: {
     color: '#6b7280',
@@ -948,7 +872,17 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     gap: 12,
   },
+  viewHistoryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: '#2a3442',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   viewHistoryText: { flex: 1, minWidth: 0 },
-  viewHistoryTitle: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  viewHistorySubtitle: { color: '#6b7280', fontSize: 11, marginTop: 2 },
+  viewHistoryTitle: { color: '#fff', fontSize: 14.5, fontWeight: '700' },
+  viewHistorySubtitle: { color: STEEL.mute, fontSize: 12, marginTop: 2 },
 });

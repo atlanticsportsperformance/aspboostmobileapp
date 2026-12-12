@@ -11,8 +11,8 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import Svg, { Circle, Line, Path, Text as SvgText, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { loadForceProfileMetrics } from '../lib/force-profile';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
@@ -20,8 +20,9 @@ import { getUnreadMessagesCount } from '../lib/unreadMessages';
 import { useAthlete } from '../contexts/AthleteContext';
 import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
-import { softFill, softStroke } from '../lib/warmSafe';
+import { softStroke } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader } from '../components/hitting/steel';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -71,13 +72,6 @@ const getZoneLabel = (percentile: number) => {
   if (percentile >= 50) return 'OPTIMIZE';
   if (percentile >= 25) return 'SHARPEN';
   return 'BUILD';
-};
-
-const getZoneBgColor = (percentile: number) => {
-  if (percentile >= 75) return 'rgba(74, 222, 128, 0.2)';
-  if (percentile >= 50) return 'rgba(155, 221, 255, 0.2)';
-  if (percentile >= 25) return 'rgba(255,255,255,0.05)';
-  return 'rgba(255,255,255,0.05)';
 };
 
 export default function ForceProfileScreen({ route, navigation }: any) {
@@ -300,7 +294,7 @@ export default function ForceProfileScreen({ route, navigation }: any) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#9BDDFF" />
+          <ActivityIndicator size="large" color={STEEL.force} />
           <Text style={styles.loadingText}>Loading force profile...</Text>
         </View>
       </SafeAreaView>
@@ -309,28 +303,19 @@ export default function ForceProfileScreen({ route, navigation }: any) {
 
   return (
     <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Force Profile</Text>
-          <Text style={styles.headerSubtitle}>{athleteName}</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Force Profile" subtitle={athleteName} onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={tabPad ?? undefined}
+        contentContainerStyle={[styles.contentInner, tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={STEEL.force} colors={[STEEL.force]} progressBackgroundColor={STEEL.card} />
         }
       >
         {availableMetrics.length === 0 ? (
           <View style={styles.noDataContainer}>
-            <Ionicons name="warning" size={48} color="#FCD34D" />
+            <Ionicons name="warning" size={40} color={STEEL.sub} />
             <Text style={styles.noDataTitle}>No Force Profile Data</Text>
             <Text style={styles.noDataText}>
               Complete force plate tests (SJ, HJ, PPU, IMTP) to view your Force Profile.
@@ -341,7 +326,7 @@ export default function ForceProfileScreen({ route, navigation }: any) {
             {/* Partial Metrics Banner */}
             {!hasFullComposite && (
               <View style={styles.partialBanner}>
-                <Ionicons name="information-circle" size={18} color="#60A5FA" />
+                <Ionicons name="information-circle" size={18} color={STEEL.sub} />
                 <View style={styles.partialBannerText}>
                   <Text style={styles.partialTitle}>
                     Partial Composite ({metricsInfo.included} of {metricsInfo.requested} metrics)
@@ -358,8 +343,8 @@ export default function ForceProfileScreen({ route, navigation }: any) {
             {/* Zone Badge Header */}
             {compositeScore !== null && hasFullComposite && (
               <View style={styles.zoneHeader}>
-                <View style={[styles.zoneBadge, { backgroundColor: getZoneBgColor(compositeScore) }]}>
-                  <Text style={[styles.zoneBadgeText, { color: getZoneColor(compositeScore) }]}>
+                <View style={[styles.zonePill, { borderColor: softStroke(getZoneColor(compositeScore), '73') }]}>
+                  <Text style={[styles.zonePillText, { color: getZoneColor(compositeScore) }]}>
                     {getZoneLabel(compositeScore)}
                   </Text>
                 </View>
@@ -371,36 +356,37 @@ export default function ForceProfileScreen({ route, navigation }: any) {
 
             {/* Main Radar Section — no container box */}
             {compositeScore !== null && availableMetrics.length >= 3 && (
-              <View style={{ marginBottom: 24 }}>
-                {/* Stats row above chart */}
-                <View style={styles.radarStatsRow}>
+              <View style={styles.radarSection}>
+                {/* KPI row above chart */}
+                <View style={styles.kpiRow}>
                   {/* Predicted Velocity */}
                   {latestPrediction ? (
-                    <View>
-                      <Text style={styles.predictedVeloValue}>
-                        {latestPrediction.predicted_value.toFixed(1)}
-                        <Text style={styles.predictedVeloUnit}> mph</Text>
-                      </Text>
-                      <View style={styles.predictedVeloLabel}>
-                        <Text style={styles.predictedVeloLabelText}>Predicted Velo</Text>
-                        <View style={styles.betaBadge}>
-                          <Text style={styles.betaBadgeText}>BETA</Text>
+                    <View style={styles.kpi}>
+                      <View style={styles.kLabelRow}>
+                        <Text style={styles.kLabel}>PREDICTED VELO</Text>
+                        <View style={styles.betaTag}>
+                          <Text style={styles.betaTagText}>BETA</Text>
                         </View>
                       </View>
+                      <Text style={styles.kVal}>
+                        {latestPrediction.predicted_value.toFixed(1)}
+                        <Text style={styles.kUnit}> MPH</Text>
+                      </Text>
                       {latestPrediction.predicted_value_low && latestPrediction.predicted_value_high && (
-                        <Text style={styles.predictedVeloRange}>
-                          Range: {latestPrediction.predicted_value_low.toFixed(1)}-{latestPrediction.predicted_value_high.toFixed(1)} mph
+                        <Text style={styles.kNote}>
+                          Range {latestPrediction.predicted_value_low.toFixed(1)}–{latestPrediction.predicted_value_high.toFixed(1)} mph
                         </Text>
                       )}
                     </View>
-                  ) : <View />}
+                  ) : <View style={styles.kpi} />}
 
                   {/* Composite Score */}
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[styles.compositeValue, { color: getZoneColor(compositeScore) }]}>
+                  <View style={[styles.kpi, { alignItems: 'flex-end' }]}>
+                    <Text style={styles.kLabel}>COMPOSITE</Text>
+                    <Text style={[styles.kVal, { color: getZoneColor(compositeScore) }]}>
                       {Math.round(compositeScore)}
                     </Text>
-                    <Text style={styles.compositeLabel}>Composite</Text>
+                    <Text style={styles.kNote}>percentile</Text>
                   </View>
                 </View>
 
@@ -410,12 +396,14 @@ export default function ForceProfileScreen({ route, navigation }: any) {
                 {/* Legend */}
                 <View style={styles.radarLegend}>
                   <View style={styles.legendItem}>
-                    <View style={styles.legendDotCurrent} />
+                    <View style={styles.legendLineCurrent} />
                     <Text style={styles.legendText}>Current</Text>
                   </View>
                   {availableMetrics.some((m) => m.previous) && (
                     <View style={styles.legendItem}>
-                      <View style={styles.legendLineDashed} />
+                      <Svg width={12} height={2}>
+                        <Line x1={0} y1={1} x2={12} y2={1} stroke={STEEL.mute} strokeWidth={2} strokeDasharray="3,2" />
+                      </Svg>
                       <Text style={styles.legendText}>Previous</Text>
                     </View>
                   )}
@@ -424,17 +412,25 @@ export default function ForceProfileScreen({ route, navigation }: any) {
             )}
 
             {/* Individual Metrics */}
-            <Text style={styles.sectionTitle}>Individual Metrics</Text>
-            {availableMetrics.map((metric, index) => (
-              <MetricRow
-                key={metric.name}
-                metric={metric}
-                delay={index * 120}
-                onPress={() => {
-                  navigation.navigate('TestDetail', { athleteId, testType: metric.testType });
-                }}
-              />
-            ))}
+            <View style={styles.metricsSection}>
+              <View style={styles.eyebrowRow}>
+                <Text style={styles.eyebrow}>INDIVIDUAL METRICS</Text>
+                <Text style={styles.eyebrowNote}>
+                  {availableMetrics.length} {availableMetrics.length === 1 ? 'metric' : 'metrics'}
+                </Text>
+              </View>
+              {availableMetrics.map((metric, index) => (
+                <MetricRow
+                  key={metric.name}
+                  metric={metric}
+                  first={index === 0}
+                  delay={index * 120}
+                  onPress={() => {
+                    navigation.navigate('TestDetail', { athleteId, testType: metric.testType });
+                  }}
+                />
+              ))}
+            </View>
           </>
         )}
       </ScrollView>
@@ -524,6 +520,9 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
 
   const vb = `0 0 ${size} ${size}`;
 
+  const changeColor = (cur: number, prev: number) =>
+    cur > prev ? STEEL.good : cur < prev ? STEEL.bad : STEEL.sub;
+
   return (
     <View style={[styles.radarChartContainer, { width: size, height: size }]}>
       {/* Layer 1 — Grid rings (scale from center) */}
@@ -538,9 +537,9 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
                 cy={center}
                 r={r}
                 fill="none"
-                stroke={p === 50 ? 'rgba(255,255,255,0.40)' : p === 75 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.20)'}
-                strokeWidth={p === 50 ? 2 : 1}
-                strokeDasharray={p === 100 ? '4 4' : undefined}
+                stroke={p === 50 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.10)'}
+                strokeWidth={1}
+                strokeDasharray={p === 100 ? '3 4' : undefined}
               />
             );
           })}
@@ -559,7 +558,7 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
                 y1={center}
                 x2={center + maxRadius * 1.05 * Math.cos(angle)}
                 y2={center + maxRadius * 1.05 * Math.sin(angle)}
-                stroke="rgba(255,255,255,0.25)"
+                stroke="rgba(255,255,255,0.10)"
                 strokeWidth={1}
               />
             );
@@ -570,35 +569,47 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
       {/* Layer 3 — Polygons (scale from center) */}
       <Animated.View style={[styles.radarSvgLayer, { transform: [{ scale: polygonScale }] }]}>
         <Svg width={size} height={size} viewBox={vb}>
-          <Defs>
-            <SvgLinearGradient id="fpRadarGrad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#9BDDFF" stopOpacity="0.45" />
-              <Stop offset="1" stopColor="#9BDDFF" stopOpacity="0.12" />
-            </SvgLinearGradient>
-          </Defs>
           {/* Previous polygon (dashed) */}
           {previousPath && (
             <Path
               d={previousPath}
               fill="none"
-              stroke="rgba(255,255,255,0.25)"
+              stroke={STEEL.mute}
               strokeWidth={1.5}
-              strokeDasharray="5,5"
+              strokeDasharray="4,4"
             />
           )}
           {/* Current polygon */}
           <Path
             d={currentPath}
-            fill="url(#fpRadarGrad)"
-            stroke="#9BDDFF"
-            strokeWidth={2.5}
+            fill="rgba(155,221,255,0.14)"
+            stroke={STEEL.force}
+            strokeWidth={2}
             strokeLinejoin="round"
           />
         </Svg>
       </Animated.View>
 
-      {/* Layer 4 — Touch targets only (no visible dots) */}
-      <Animated.View style={[styles.radarSvgLayer, { opacity: dotsOpacity }]} />
+      {/* Layer 4 — Point dots in zone colour (scale with polygon, fade with dots) */}
+      <Animated.View style={[styles.radarSvgLayer, { opacity: dotsOpacity, transform: [{ scale: polygonScale }] }]}>
+        <Svg width={size} height={size} viewBox={vb}>
+          {pointPositions.map((pos, i) => {
+            const pct = data[i].current?.percentile;
+            if (!pos || pct == null) return null;
+            return (
+              <Circle
+                key={`dot-${i}`}
+                cx={pos.x}
+                cy={pos.y}
+                r={4}
+                fill={getZoneColor(pct)}
+                stroke="#000"
+                strokeWidth={1.5}
+              />
+            );
+          })}
+        </Svg>
+      </Animated.View>
 
       {/* Layer 5 — Labels (fade in) */}
       <Animated.View style={[styles.radarSvgLayer, { opacity: labelsOpacity }]}>
@@ -613,9 +624,9 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
                 key={`label-${i}`}
                 x={x}
                 y={y}
-                fill="rgba(255,255,255,0.6)"
-                fontSize={10}
-                fontWeight="600"
+                fill={STEEL.sub}
+                fontSize={10.5}
+                fontWeight="700"
                 textAnchor="middle"
                 alignmentBaseline="middle"
               >
@@ -671,7 +682,7 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
           <View style={styles.radarTooltipHeader}>
             <Text style={styles.radarTooltipTitle}>{selectedData.displayName}</Text>
             <TouchableOpacity onPress={() => setSelectedPoint(null)} style={styles.radarTooltipClose}>
-              <Ionicons name="close" size={14} color="#9CA3AF" />
+              <Ionicons name="close" size={14} color={STEEL.sub} />
             </TouchableOpacity>
           </View>
           <View style={styles.radarTooltipRow}>
@@ -688,7 +699,7 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
               </Text>
             </View>
           </View>
-          <View style={[styles.radarTooltipZoneBadge, { backgroundColor: getZoneBgColor(selectedData.current.percentile), borderColor: softStroke(getZoneColor(selectedData.current.percentile), '50') }]}>
+          <View style={[styles.radarTooltipZoneBadge, { borderColor: softStroke(getZoneColor(selectedData.current.percentile), '73') }]}>
             <Text style={[styles.radarTooltipZoneText, { color: getZoneColor(selectedData.current.percentile) }]}>
               {getZoneLabel(selectedData.current.percentile)}
             </Text>
@@ -698,11 +709,11 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
               <Ionicons
                 name={selectedData.current.percentile > selectedData.previous.percentile ? 'arrow-up' : selectedData.current.percentile < selectedData.previous.percentile ? 'arrow-down' : 'remove'}
                 size={12}
-                color={selectedData.current.percentile > selectedData.previous.percentile ? '#4ADE80' : selectedData.current.percentile < selectedData.previous.percentile ? '#EF4444' : '#9CA3AF'}
+                color={changeColor(selectedData.current.percentile, selectedData.previous.percentile)}
               />
               <Text style={[
                 styles.radarTooltipChangeText,
-                { color: selectedData.current.percentile > selectedData.previous.percentile ? '#4ADE80' : selectedData.current.percentile < selectedData.previous.percentile ? '#EF4444' : '#9CA3AF' }
+                { color: changeColor(selectedData.current.percentile, selectedData.previous.percentile) }
               ]}>
                 {Math.abs(selectedData.current.percentile - selectedData.previous.percentile)} pts from previous
               </Text>
@@ -721,13 +732,12 @@ function RadarChart({ data }: { data: RadarDataPoint[] }) {
   );
 }
 
-// Metric Row — mocap-style full-width animated row
-function MetricRow({ metric, delay, onPress }: { metric: RadarDataPoint; delay: number; onPress?: () => void }) {
+// Metric Row — hairline row with animated NOW bar
+function MetricRow({ metric, delay, onPress, first }: { metric: RadarDataPoint; delay: number; onPress?: () => void; first?: boolean }) {
   const { current, previous, displayName, unit } = metric;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
   const barAnim = useRef(new Animated.Value(0)).current;
-  const accentHeight = useRef(new Animated.Value(0)).current;
 
   if (!current) return null;
 
@@ -753,10 +763,7 @@ function MetricRow({ metric, delay, onPress }: { metric: RadarDataPoint; delay: 
         Animated.spring(slideAnim, { toValue: 0, damping: 20, stiffness: 90, useNativeDriver: true }),
       ]).start();
       setTimeout(() => {
-        Animated.parallel([
-          Animated.spring(barAnim, { toValue: Math.max(current.percentile, 2), damping: 14, stiffness: 50, useNativeDriver: false }),
-          Animated.spring(accentHeight, { toValue: 24, damping: 12, stiffness: 60, useNativeDriver: false }),
-        ]).start();
+        Animated.spring(barAnim, { toValue: Math.max(current.percentile, 2), damping: 14, stiffness: 50, useNativeDriver: false }).start();
       }, 200);
     }, delay);
     return () => clearTimeout(t);
@@ -766,72 +773,56 @@ function MetricRow({ metric, delay, onPress }: { metric: RadarDataPoint; delay: 
 
   return (
     <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
-      <Animated.View style={[styles.metricRow, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-        {/* Top line: hero percentile + raw value */}
-        <View style={styles.metricTopLine}>
-          <Text style={[styles.heroPercentile, { color }]}>{Math.round(current.percentile)}</Text>
-          <Text style={styles.rawValueMono}>
-            {current.value.toFixed(1)}
-            <Text style={styles.rawUnitMono}> {unit}</Text>
-          </Text>
-        </View>
-
-        {/* Metric name with accent bar */}
-        <View style={styles.metricNameRow}>
-          <Animated.View style={[styles.metricAccentBar, { height: accentHeight, backgroundColor: color }]} />
+      <Animated.View style={[styles.metricRow, first && styles.metricRowFirst, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+        {/* Top line: name + description/zone pill · percentile + raw value */}
+        <View style={styles.metricTop}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.metricRowName}>{displayName}</Text>
-            <Text style={styles.metricRowDesc}>{getDescription(displayName)}</Text>
-          </View>
-          <View style={[styles.metricZonePill, { borderColor: softStroke(color, '40') }]}>
-            <Text style={[styles.metricZonePillText, { color }]}>{zone}</Text>
-          </View>
-        </View>
-
-        {/* Current bar with P50 marker */}
-        <View style={styles.metricBarRow}>
-          <Text style={styles.metricBarLabel}>Now</Text>
-          <View style={{ flex: 1 }}>
-            <View style={styles.metricBarTrack}>
-              <View style={styles.metricBarP50} />
-              <Animated.View style={[styles.metricBarFill, { width: barWidth, backgroundColor: color }]} />
+            <Text style={styles.metricName}>{displayName}</Text>
+            <View style={styles.metricDescRow}>
+              <Text style={styles.metricDesc}>{getDescription(displayName)} · </Text>
+              <View style={[styles.metricZonePill, { borderColor: color }]}>
+                <Text style={[styles.metricZonePillText, { color }]}>{zone}</Text>
+              </View>
             </View>
           </View>
-          <Text style={[styles.metricBarValue, { color }]}>{Math.round(current.percentile)}%</Text>
+          <View style={styles.metricPct}>
+            <Text style={[styles.metricPctValue, { color }]}>{Math.round(current.percentile)}</Text>
+            <Text style={styles.metricRaw}>
+              {current.value.toFixed(1)}{unit ? ` ${unit}` : ''}
+            </Text>
+          </View>
+        </View>
+
+        {/* Current bar with P50 tick */}
+        <View style={styles.metricBarRow}>
+          <Text style={styles.metricBarLabel}>NOW</Text>
+          <View style={styles.metricBarTrack}>
+            <Animated.View style={[styles.metricBarFill, { width: barWidth, backgroundColor: color }]} />
+            <View style={styles.metricBarP50} />
+          </View>
+          <Text style={styles.metricBarValue}>{Math.round(current.percentile)}%</Text>
         </View>
 
         {/* Previous bar */}
         {previous && (
-          <View style={styles.metricBarRow}>
-            <Text style={styles.metricBarLabel}>Prev</Text>
-            <View style={{ flex: 1 }}>
-              <View style={styles.metricBarTrack}>
-                <View style={styles.metricBarP50} />
-                <View style={[styles.metricBarFillStatic, { width: `${previous.percentile}%`, backgroundColor: softFill(getZoneColor(previous.percentile), '50') }]} />
-              </View>
+          <View style={[styles.metricBarRow, styles.metricBarRowPrev]}>
+            <Text style={styles.metricBarLabel}>PREV</Text>
+            <View style={styles.metricBarTrack}>
+              <View style={[styles.metricBarFill, styles.metricBarFillPrev, { width: `${previous.percentile}%` }]} />
+              <View style={styles.metricBarP50} />
             </View>
-            <Text style={styles.metricBarValuePrev}>{Math.round(previous.percentile)}%</Text>
+            <Text style={styles.metricBarValue}>{Math.round(previous.percentile)}%</Text>
           </View>
         )}
 
-        {/* Change indicator */}
-        {previous && change !== 0 && (
-          <View style={styles.metricChangeRow}>
-            <Ionicons
-              name={change > 0 ? 'arrow-up' : 'arrow-down'}
-              size={11}
-              color={change > 0 ? '#4ADE80' : '#EF4444'}
-            />
-            <Text style={[styles.metricChangeText, { color: change > 0 ? '#4ADE80' : '#EF4444' }]}>
-              {Math.round(Math.abs(change))} pts
+        {/* Footer: change indicator · View History */}
+        <View style={styles.metricFoot}>
+          {previous && change !== 0 ? (
+            <Text style={[styles.metricFootText, { color: change > 0 ? STEEL.good : STEEL.bad }]}>
+              {change > 0 ? '↑' : '↓'} {Math.round(Math.abs(change))} pts
             </Text>
-          </View>
-        )}
-
-        {/* View History hint */}
-        <View style={styles.metricViewHistory}>
-          <Text style={styles.metricViewHistoryText}>View History</Text>
-          <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.3)" />
+          ) : <View />}
+          <Text style={[styles.metricFootText, { color: STEEL.mute }]}>View History ›</Text>
         </View>
       </Animated.View>
     </TouchableOpacity>
@@ -839,193 +830,50 @@ function MetricRow({ metric, delay, onPress }: { metric: RadarDataPoint; delay: 
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0A0A0A',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    color: '#9CA3AF',
-    marginTop: 12,
-    fontSize: 14,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-  },
-  backButton: {
-    padding: 8,
-    marginRight: 8,
-  },
-  headerText: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  content: {
-    flex: 1,
-    padding: 16,
-  },
-  noDataContainer: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#fcd34d',
-  },
-  noDataTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#FCD34D',
-    marginTop: 12,
-  },
-  noDataText: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  partialBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(96, 165, 250, 0.1)',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(96, 165, 250, 0.2)',
-    gap: 10,
-  },
-  partialBannerText: {
-    flex: 1,
-  },
-  partialTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#60A5FA',
-  },
-  partialSubtitle: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  zoneHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 10,
-  },
-  zoneBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  zoneBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  zoneDescription: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    flex: 1,
-  },
-  radarStatsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: 4,
-    marginBottom: 8,
-  },
-  radarSvgLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
-  predictedVeloValue: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#9BDDFF',
-  },
-  predictedVeloUnit: {
-    fontSize: 20,
-    fontWeight: '600',
-  },
-  predictedVeloLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  predictedVeloLabelText: {
-    fontSize: 11,
-    color: '#9CA3AF',
-  },
-  betaBadge: {
-    backgroundColor: 'rgba(96, 165, 250, 0.2)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(96, 165, 250, 0.4)',
-  },
-  betaBadgeText: {
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#60A5FA',
-    letterSpacing: 0.5,
-  },
-  predictedVeloRange: {
-    fontSize: 9,
-    color: '#6B7280',
-    marginTop: 4,
-  },
-  compositeContainer: {
-    alignItems: 'flex-end',
-  },
-  compositeValue: {
-    fontSize: 48,
-    fontWeight: '800',
-  },
-  compositeLabel: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  radarChartContainer: {
-    alignSelf: 'center',
-  },
-  radarTapHint: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.4)',
-    marginTop: 8,
-    textAlign: 'center',
-  },
+  container: { flex: 1, backgroundColor: STEEL.bg },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { color: STEEL.sub, marginTop: 12, fontSize: 14 },
+  content: { flex: 1 },
+  contentInner: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+
+  // Neutral hairline boxes
+  noDataContainer: { borderRadius: 12, borderWidth: 1, borderColor: STEEL.hair, padding: 24, alignItems: 'center' },
+  noDataTitle: { fontSize: 16, fontWeight: '800', color: '#fff', marginTop: 12 },
+  noDataText: { fontSize: 13, color: STEEL.sub, textAlign: 'center', marginTop: 6, lineHeight: 18 },
+  partialBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderColor: STEEL.hair, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12 },
+  partialBannerText: { flex: 1 },
+  partialTitle: { fontSize: 12.5, fontWeight: '800', color: '#fff' },
+  partialSubtitle: { fontSize: 11.5, color: STEEL.sub, marginTop: 2, lineHeight: 16 },
+
+  // Zone header
+  zoneHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  zonePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  zonePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  zoneDescription: { flex: 1, fontSize: 12, fontWeight: '600', color: STEEL.mute },
+
+  // Radar section + KPI row
+  radarSection: { paddingTop: 16, paddingBottom: 18 },
+  kpiRow: { flexDirection: 'row', gap: 12 },
+  kpi: { flex: 1 },
+  kLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  kLabel: { color: STEEL.mute, fontSize: 10, fontWeight: '800', letterSpacing: 1.3 },
+  betaTag: { borderWidth: 1, borderColor: STEEL.hair, borderRadius: 6, paddingHorizontal: 4 },
+  betaTagText: { color: STEEL.sub, fontSize: 8.5, fontWeight: '800', letterSpacing: 0.6 },
+  kVal: { color: '#fff', fontSize: 24, lineHeight: 27, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'], marginTop: 4 },
+  kUnit: { color: STEEL.mute, fontSize: 11, fontWeight: '700', letterSpacing: 0 },
+  kNote: { color: STEEL.mute, fontSize: 10.5, fontWeight: '600', marginTop: 3 },
+
+  // Radar chart
+  radarChartContainer: { alignSelf: 'center', marginTop: 6 },
+  radarSvgLayer: { position: 'absolute', top: 0, left: 0, right: 0 },
+  radarTapHint: { fontSize: 11, fontWeight: '600', color: STEEL.mute, marginTop: 8, textAlign: 'center' },
   radarTooltip: {
     position: 'absolute',
-    backgroundColor: 'rgba(0,0,0,0.95)',
+    backgroundColor: STEEL.card,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: STEEL.hair,
     minWidth: 160,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -1043,238 +891,50 @@ const styles = StyleSheet.create({
     borderBottomWidth: 6,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderBottomColor: 'rgba(255,255,255,0.15)',
+    borderBottomColor: STEEL.hair,
   },
-  radarTooltipHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  radarTooltipTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  radarTooltipClose: {
-    padding: 2,
-  },
-  radarTooltipRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 8,
-  },
-  radarTooltipCol: {
-    flex: 1,
-  },
-  radarTooltipLabel: {
-    fontSize: 9,
-    color: 'rgba(255,255,255,0.5)',
-    marginBottom: 2,
-  },
-  radarTooltipValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  radarTooltipZoneBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginBottom: 6,
-  },
-  radarTooltipZoneText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  radarTooltipChange: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-  },
-  radarTooltipChangeText: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
-  radarLegend: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 20,
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDotCurrent: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#E5E7EB',
-  },
-  legendLineDashed: {
-    width: 16,
-    height: 2,
-    backgroundColor: '#9CA3AF',
-    borderStyle: 'dashed',
-  },
-  legendText: {
-    fontSize: 10,
-    color: '#9CA3AF',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-    marginBottom: 12,
-  },
-  // Metric rows — mocap style
-  metricRow: {
-    marginBottom: 24,
-    paddingBottom: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.04)',
-  },
-  metricTopLine: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 4,
-  },
-  heroPercentile: {
-    fontSize: 32,
-    fontWeight: '900',
-  },
-  rawValueMono: {
-    fontSize: 14,
-    fontFamily: 'Courier',
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.6)',
-  },
-  rawUnitMono: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.35)',
-  },
-  metricNameRow: {
-    paddingLeft: 10,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  metricAccentBar: {
-    width: 2,
-    borderRadius: 1,
-    position: 'absolute' as const,
-    left: 0,
-    top: 0,
-  },
-  metricRowName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.8)',
-  },
-  metricRowDesc: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.35)',
-    marginTop: 1,
-  },
-  metricZonePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  metricZonePillText: {
-    fontSize: 8,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  metricBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
-  },
-  metricBarLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.35)',
-    width: 28,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  metricBarValue: {
-    fontSize: 11,
-    fontWeight: '700',
-    width: 32,
-    textAlign: 'right',
-  },
-  metricBarValuePrev: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.35)',
-    width: 32,
-    textAlign: 'right',
-  },
-  metricBarFillStatic: {
-    position: 'absolute' as const,
-    top: 0,
-    left: 0,
-    height: '100%',
-    borderRadius: 3,
-  },
-  metricBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    overflow: 'hidden',
-    position: 'relative' as const,
-    marginBottom: 8,
-  },
-  metricBarP50: {
-    position: 'absolute' as const,
-    left: '50%',
-    top: 0,
-    width: 2,
-    height: '100%',
-    backgroundColor: 'rgba(74,222,128,0.55)',
-    zIndex: 10,
-  },
-  metricBarFill: {
-    position: 'absolute' as const,
-    top: 0,
-    left: 0,
-    height: '100%',
-    borderRadius: 3,
-  },
-  metricChangeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
-  },
-  metricChangeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  metricViewHistory: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginTop: 4,
-  },
-  metricViewHistoryText: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.3)',
-  },
+  radarTooltipHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  radarTooltipTitle: { fontSize: 12.5, fontWeight: '800', color: '#fff' },
+  radarTooltipClose: { padding: 2 },
+  radarTooltipRow: { flexDirection: 'row', gap: 12, marginBottom: 8 },
+  radarTooltipCol: { flex: 1 },
+  radarTooltipLabel: { fontSize: 9.5, fontWeight: '800', letterSpacing: 1, color: STEEL.mute, marginBottom: 2 },
+  radarTooltipValue: { fontSize: 14, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] },
+  radarTooltipZoneBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1, marginBottom: 6 },
+  radarTooltipZoneText: { fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  radarTooltipChange: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: STEEL.rule },
+  radarTooltipChangeText: { fontSize: 10.5, fontWeight: '700' },
+  radarLegend: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 28 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendLineCurrent: { width: 12, height: 2, backgroundColor: STEEL.force },
+  legendText: { fontSize: 11.5, fontWeight: '700', color: STEEL.mute },
+
+  // Individual metrics section
+  metricsSection: { paddingTop: 18, paddingBottom: 18, borderTopWidth: 1, borderTopColor: STEEL.hair },
+  eyebrowRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 },
+  eyebrow: { color: '#e5e7eb', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  eyebrowNote: { color: STEEL.mute, fontSize: 11, fontWeight: '600' },
+
+  // Metric rows — hairline
+  metricRow: { paddingVertical: 14, borderTopWidth: 1, borderTopColor: STEEL.rule },
+  metricRowFirst: { borderTopWidth: 0, paddingTop: 0 },
+  metricTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  metricName: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  metricDescRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 2 },
+  metricDesc: { fontSize: 11.5, color: STEEL.mute },
+  metricZonePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
+  metricZonePillText: { fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  metricPct: { alignItems: 'flex-end' },
+  metricPctValue: { fontSize: 26, lineHeight: 28, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  metricRaw: { fontSize: 11, fontWeight: '700', color: STEEL.mute, marginTop: 3, fontVariant: ['tabular-nums'] },
+  metricBarRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  metricBarRowPrev: { marginTop: 5 },
+  metricBarLabel: { width: 34, fontSize: 9.5, fontWeight: '800', letterSpacing: 1, color: STEEL.mute },
+  metricBarTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.08)', position: 'relative' as const },
+  metricBarFill: { position: 'absolute' as const, top: 0, left: 0, bottom: 0, borderRadius: 2 },
+  metricBarFillPrev: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  metricBarP50: { position: 'absolute' as const, left: '50%', top: -3, bottom: -3, width: 1, backgroundColor: 'rgba(255,255,255,0.35)' },
+  metricBarValue: { width: 34, textAlign: 'right', fontSize: 11, fontWeight: '700', color: STEEL.sub, fontVariant: ['tabular-nums'] },
+  metricFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  metricFootText: { fontSize: 11.5, fontWeight: '700' },
 });

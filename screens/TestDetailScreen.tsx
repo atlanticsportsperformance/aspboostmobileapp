@@ -17,9 +17,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Rect, Line, Circle, Text as SvgText, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
+import Svg, { Rect, Line, Circle, Text as SvgText } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
+import { STEEL, ScreenHeader } from '../components/hitting/steel';
 import { cohortConfidence, cohortNote, type CohortConfidence } from '../lib/percentile-display';
 import { useTabBarPadding } from '../components/AthleteTabBar';
 
@@ -320,7 +320,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#9BDDFF" />
+          <ActivityIndicator size="large" color={STEEL.force} />
           <Text style={styles.loadingText}>Loading {testType?.toUpperCase()} data...</Text>
         </View>
       </SafeAreaView>
@@ -340,30 +340,24 @@ export default function TestDetailScreen({ route, navigation }: any) {
     ? ((latestTest.value - previousTest.value) / previousTest.value) * 100
     : 0;
 
+  const changeColor =
+    percentileChange == null ? STEEL.sub : percentileChange > 0 ? STEEL.good : percentileChange < 0 ? STEEL.bad : STEEL.sub;
+
   return (
     <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>{testInfo.title}</Text>
-          <Text style={styles.headerSubtitle}>{athleteName}</Text>
-        </View>
-      </View>
+      <ScreenHeader title={testInfo.title} subtitle={athleteName || undefined} onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.content}
         contentContainerStyle={tabPad ?? undefined}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={STEEL.force} colors={[STEEL.force]} progressBackgroundColor={STEEL.card} />
         }
       >
         {metrics.length === 0 ? (
           <View style={styles.noDataContainer}>
-            <Ionicons name="analytics-outline" size={48} color="#6B7280" />
+            <Ionicons name="analytics-outline" size={40} color={STEEL.mute} />
             <Text style={styles.noDataTitle}>No {testType?.toUpperCase()} Data</Text>
             <Text style={styles.noDataText}>Complete a {testInfo.title} test to see your results here.</Text>
           </View>
@@ -384,12 +378,12 @@ export default function TestDetailScreen({ route, navigation }: any) {
                 >
                   <View style={styles.metricDropdownLeft}>
                     {isPrimaryMetric && (
-                      <View style={styles.primaryBadge}>
-                        <Ionicons name="star" size={10} color="#000" />
+                      <View style={styles.starBadge}>
+                        <Ionicons name="star" size={11} color={STEEL.force} />
                       </View>
                     )}
                     <View style={styles.metricDropdownTextContainer}>
-                      <Text style={styles.metricDropdownLabel}>Metric</Text>
+                      <Text style={styles.metricDropdownLabel}>METRIC</Text>
                       <Text style={styles.metricDropdownValue} numberOfLines={1}>
                         {currentMetricData?.display_name || 'Select Metric'}
                       </Text>
@@ -397,10 +391,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                   </View>
                   <View style={styles.metricDropdownRight}>
                     {latestMetricSample?.sample_size !== undefined && (
-                      <View style={[
-                        styles.sampleSizeBadge,
-                        latestMetricSample.confidence === 'insufficient' && styles.sampleSizeBadgeWeak,
-                      ]}>
+                      <View style={styles.sampleSizeBadge}>
                         <Text style={[
                           styles.sampleSizeBadgeText,
                           latestMetricSample.confidence === 'insufficient' && styles.sampleSizeBadgeTextWeak,
@@ -412,7 +403,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                     <View style={styles.metricCountBadge}>
                       <Text style={styles.metricCountText}>{uniqueMetrics.length}</Text>
                     </View>
-                    <Ionicons name="chevron-down" size={18} color="#9CA3AF" />
+                    <Ionicons name="chevron-down" size={18} color={STEEL.mute} />
                   </View>
                 </TouchableOpacity>
               );
@@ -455,17 +446,17 @@ export default function TestDetailScreen({ route, navigation }: any) {
                       }}
                       style={styles.modalClose}
                     >
-                      <Ionicons name="close" size={24} color="#fff" />
+                      <Ionicons name="close" size={24} color={STEEL.sub} />
                     </TouchableOpacity>
                   </View>
 
                   {/* Search Input */}
                   <View style={styles.searchInputContainer}>
-                    <Ionicons name="search" size={18} color="#6B7280" />
+                    <Ionicons name="search" size={18} color={STEEL.mute} />
                     <TextInput
                       style={styles.searchInput}
                       placeholder="Filter metrics..."
-                      placeholderTextColor="#6B7280"
+                      placeholderTextColor={STEEL.mute}
                       value={searchQuery}
                       onChangeText={setSearchQuery}
                       autoCorrect={false}
@@ -475,7 +466,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                     />
                     {searchQuery.length > 0 && (
                       <TouchableOpacity onPress={() => setSearchQuery('')}>
-                        <Ionicons name="close-circle" size={18} color="#6B7280" />
+                        <Ionicons name="close-circle" size={18} color={STEEL.mute} />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -483,8 +474,8 @@ export default function TestDetailScreen({ route, navigation }: any) {
                   {/* Primary Metrics Section Header */}
                   {searchQuery.length === 0 && compositeMetrics.filter(cm => uniqueMetrics.includes(cm)).length > 0 && (
                     <View style={styles.sectionHeader}>
-                      <Ionicons name="star" size={12} color="#9BDDFF" />
-                      <Text style={styles.sectionHeaderText}>Composite Score Metrics</Text>
+                      <Ionicons name="star" size={11} color={STEEL.force} />
+                      <Text style={styles.sectionHeaderText}>COMPOSITE SCORE METRICS</Text>
                     </View>
                   )}
 
@@ -515,9 +506,9 @@ export default function TestDetailScreen({ route, navigation }: any) {
                       return (
                         <>
                           {showDivider && (
-                            <View style={styles.sectionHeader}>
-                              <Ionicons name="apps-outline" size={12} color="#6B7280" />
-                              <Text style={styles.sectionHeaderTextOther}>All Metrics</Text>
+                            <View style={[styles.sectionHeader, styles.sectionHeaderRule]}>
+                              <Ionicons name="apps-outline" size={11} color={STEEL.mute} />
+                              <Text style={styles.sectionHeaderTextOther}>ALL METRICS</Text>
                             </View>
                           )}
                           <TouchableOpacity
@@ -534,8 +525,8 @@ export default function TestDetailScreen({ route, navigation }: any) {
                           >
                             <View style={styles.metricListItemContent}>
                               {isPrimary && (
-                                <View style={styles.listItemStarBadge}>
-                                  <Ionicons name="star" size={10} color="#9BDDFF" />
+                                <View style={[styles.starBadge, styles.listStarBadge]}>
+                                  <Ionicons name="star" size={10} color={STEEL.force} />
                                 </View>
                               )}
                               <View style={styles.metricListItemTextContainer}>
@@ -558,7 +549,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                               </View>
                             </View>
                             {isSelected && (
-                              <Ionicons name="checkmark-circle" size={20} color="#9BDDFF" />
+                              <Ionicons name="checkmark-circle" size={20} color={STEEL.force} />
                             )}
                           </TouchableOpacity>
                         </>
@@ -567,7 +558,7 @@ export default function TestDetailScreen({ route, navigation }: any) {
                     style={styles.metricsList}
                     ListEmptyComponent={
                       <View style={styles.noResultsContainer}>
-                        <Ionicons name="search-outline" size={32} color="#6B7280" />
+                        <Ionicons name="search-outline" size={32} color={STEEL.mute} />
                         <Text style={styles.noResultsText}>No metrics match "{searchQuery}"</Text>
                       </View>
                     }
@@ -603,141 +594,127 @@ export default function TestDetailScreen({ route, navigation }: any) {
               </View>
             ) : (
               <>
-                {/* Stats Cards */}
-                <View style={styles.statsGrid}>
-                  {/* Latest Result */}
-                  <LinearGradient
-                    colors={['#000', 'rgba(20,20,20,0.9)']}
-                    style={styles.statCard}
-                  >
-                    <Text style={styles.statLabel}>Latest Result</Text>
-                    <Text style={styles.statValue}>
-                      {latestTest?.value != null ? latestTest.value.toFixed(1) : 'N/A'}
-                    </Text>
-                    <Text style={styles.statSubtext}>
-                      {latestTest ? new Date(latestTest.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }) : ''}
-                    </Text>
-                  </LinearGradient>
+                {/* KPI row */}
+                <View style={styles.kpiSection}>
+                  <View style={styles.kpiRow}>
+                    {/* Latest Result */}
+                    <View style={styles.kpi}>
+                      <Text style={styles.kLabel}>LATEST</Text>
+                      <Text style={styles.kVal}>
+                        {latestTest?.value != null ? latestTest.value.toFixed(1) : 'N/A'}
+                      </Text>
+                      <Text style={styles.kSub}>
+                        {latestTest ? new Date(latestTest.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }) : ''}
+                      </Text>
+                    </View>
 
-                  {/* Percentile Rank */}
-                  <LinearGradient
-                    colors={['#000', 'rgba(20,20,20,0.9)']}
-                    style={styles.statCard}
-                  >
-                    <Text style={styles.statLabel}>Percentile Rank</Text>
-                    <Text style={[styles.statValue, { color: latestTest?.percentile != null ? getZoneColor(latestTest.percentile) : '#6B7280' }]}>
-                      {latestTest?.percentile != null ? `${Math.round(latestTest.percentile)}th` : '—'}
-                    </Text>
-                    <Text style={styles.statSubtext}>
-                      {latestTest?.percentile != null
-                        ? `vs ${playLevel} athletes`
-                        : cohortNote(latestTest?.sample_size) || 'Not enough comparisons yet'}
-                    </Text>
-                  </LinearGradient>
+                    {/* Percentile Rank */}
+                    <View style={styles.kpi}>
+                      <Text style={styles.kLabel}>PERCENTILE</Text>
+                      <Text style={[styles.kVal, { color: latestTest?.percentile != null ? getZoneColor(latestTest.percentile) : STEEL.mute }]}>
+                        {latestTest?.percentile != null ? `${Math.round(latestTest.percentile)}th` : '—'}
+                      </Text>
+                      <Text style={styles.kSub}>
+                        {latestTest?.percentile != null
+                          ? `vs ${playLevel} athletes`
+                          : cohortNote(latestTest?.sample_size) || 'Not enough comparisons yet'}
+                      </Text>
+                    </View>
 
-                  {/* Change */}
-                  {previousTest && percentileChange !== null && (
-                    <LinearGradient
-                      colors={['#000', 'rgba(20,20,20,0.9)']}
-                      style={styles.statCard}
-                    >
-                      <Text style={styles.statLabel}>Change</Text>
-                      <View style={styles.changeRow}>
-                        <Ionicons
-                          name={percentileChange > 0 ? 'arrow-up' : percentileChange < 0 ? 'arrow-down' : 'remove'}
-                          size={20}
-                          color={percentileChange > 0 ? '#4ADE80' : percentileChange < 0 ? '#EF4444' : '#9CA3AF'}
-                        />
-                        <Text style={[styles.statValue, { color: percentileChange > 0 ? '#4ADE80' : percentileChange < 0 ? '#EF4444' : '#9CA3AF' }]}>
-                          {Math.abs(percentileChange).toFixed(0)}
+                    {/* Change */}
+                    {previousTest && percentileChange !== null && (
+                      <View style={styles.kpi}>
+                        <Text style={styles.kLabel}>CHANGE</Text>
+                        <View style={styles.changeRow}>
+                          <Ionicons
+                            name={percentileChange > 0 ? 'arrow-up' : percentileChange < 0 ? 'arrow-down' : 'remove'}
+                            size={18}
+                            color={changeColor}
+                          />
+                          <Text style={[styles.kVal, styles.kValInline, { color: changeColor }]}>
+                            {Math.abs(percentileChange).toFixed(0)}
+                          </Text>
+                        </View>
+                        <Text style={[styles.kSub, { color: valueChange > 0 ? STEEL.good : valueChange < 0 ? STEEL.bad : STEEL.mute }]}>
+                          {valueChange > 0 ? '+' : ''}{valueChange.toFixed(1)}% value
                         </Text>
                       </View>
-                      <Text style={[styles.statSubtext, { color: valueChange > 0 ? '#4ADE80' : valueChange < 0 ? '#EF4444' : '#6B7280' }]}>
-                        {valueChange > 0 ? '+' : ''}{valueChange.toFixed(1)}% value
-                      </Text>
-                    </LinearGradient>
-                  )}
+                    )}
+                  </View>
                 </View>
 
                 {/* Test History Chart */}
-                <View style={styles.chartCard}>
-                  <Text style={styles.chartTitle}>Test History — {latestTest?.display_name || ''}</Text>
+                <View style={styles.section}>
+                  <View style={styles.eyebrowRow}>
+                    <Text style={styles.eyebrow}>TEST HISTORY</Text>
+                    <Text style={styles.eyebrowNote} numberOfLines={1}>{latestTest?.display_name || ''}</Text>
+                  </View>
                   <TestHistoryChart data={selectedMetricData} />
                 </View>
               </>
             )}
 
             {/* Educational Section */}
-            <View style={styles.educationSection}>
-              <Text style={styles.educationTitle}>About This Test</Text>
+            <View style={styles.section}>
+              <Text style={styles.eyebrow}>ABOUT THIS TEST</Text>
 
               {/* What Is It */}
-              {testInfo.description && (
-                <View style={styles.educationCard}>
-                  <Text style={styles.educationCardTitle}>What Is It?</Text>
-                  <Text style={styles.educationCardText}>{testInfo.description}</Text>
-                </View>
+              {!!testInfo.description && (
+                <>
+                  <Text style={styles.eduHeading}>WHAT IS IT?</Text>
+                  <Text style={styles.eduText}>{testInfo.description}</Text>
+                </>
               )}
 
               {/* What It Measures */}
-              {testInfo.whatItMeasures && (
-                <View style={styles.educationCard}>
-                  <Text style={styles.educationCardTitle}>What It Measures</Text>
-                  <Text style={styles.educationCardText}>{testInfo.whatItMeasures}</Text>
-                </View>
+              {!!testInfo.whatItMeasures && (
+                <>
+                  <Text style={styles.eduHeading}>WHAT IT MEASURES</Text>
+                  <Text style={styles.eduText}>{testInfo.whatItMeasures}</Text>
+                </>
               )}
 
               {/* Why It Matters */}
-              {testInfo.whyItMatters && (
-                <View style={styles.educationCard}>
-                  <Text style={styles.educationCardTitle}>Why It Matters</Text>
-                  <Text style={styles.educationCardText}>{testInfo.whyItMatters}</Text>
-                </View>
+              {!!testInfo.whyItMatters && (
+                <>
+                  <Text style={styles.eduHeading}>WHY IT MATTERS</Text>
+                  <Text style={styles.eduText}>{testInfo.whyItMatters}</Text>
+                </>
               )}
+            </View>
 
-              {/* Percentile Context */}
-              <View style={styles.percentileGuide}>
-                <Text style={styles.percentileGuideTitle}>Understanding Your Percentile</Text>
+            {/* Percentile Context */}
+            <View style={[styles.section, styles.lastSection]}>
+              <View style={styles.eyebrowRow}>
+                <Text style={styles.eyebrow}>UNDERSTANDING YOUR PERCENTILE</Text>
+              </View>
 
-                <View style={styles.zoneRow}>
-                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(74, 222, 128, 0.2)', borderColor: 'rgba(74, 222, 128, 0.3)' }]}>
-                    <Text style={[styles.zoneBadgeValue, { color: '#4ADE80' }]}>75+</Text>
-                  </View>
-                  <View style={styles.zoneInfo}>
-                    <Text style={[styles.zoneLabel, { color: '#4ADE80' }]}>ELITE</Text>
-                    <Text style={styles.zoneDescription}>Top 25% of {playLevel || 'peer'} athletes</Text>
-                  </View>
+              <View style={[styles.zoneRow, styles.zoneRowFirst]}>
+                <View style={[styles.zonePill, { borderColor: 'rgba(74,222,128,0.45)' }]}>
+                  <Text style={[styles.zonePillText, { color: '#4ADE80' }]}>75+ ELITE</Text>
                 </View>
+                <Text style={styles.zoneDescription}>Top 25% of {playLevel || 'peer'} athletes</Text>
+              </View>
 
-                <View style={styles.zoneRow}>
-                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(155, 221, 255, 0.2)', borderColor: 'rgba(155, 221, 255, 0.3)' }]}>
-                    <Text style={[styles.zoneBadgeValue, { color: '#9BDDFF' }]}>50+</Text>
-                  </View>
-                  <View style={styles.zoneInfo}>
-                    <Text style={[styles.zoneLabel, { color: '#9BDDFF' }]}>OPTIMIZE</Text>
-                    <Text style={styles.zoneDescription}>Above average - continue training to reach elite</Text>
-                  </View>
+              <View style={styles.zoneRow}>
+                <View style={[styles.zonePill, { borderColor: 'rgba(155,221,255,0.45)' }]}>
+                  <Text style={[styles.zonePillText, { color: '#9BDDFF' }]}>50+ OPTIMIZE</Text>
                 </View>
+                <Text style={styles.zoneDescription}>Above average - continue training to reach elite</Text>
+              </View>
 
-                <View style={styles.zoneRow}>
-                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#fcd34d' }]}>
-                    <Text style={[styles.zoneBadgeValue, { color: '#FCD34D' }]}>25+</Text>
-                  </View>
-                  <View style={styles.zoneInfo}>
-                    <Text style={[styles.zoneLabel, { color: '#FCD34D' }]}>SHARPEN</Text>
-                    <Text style={styles.zoneDescription}>Below average - focus area for improvement</Text>
-                  </View>
+              <View style={styles.zoneRow}>
+                <View style={[styles.zonePill, { borderColor: '#FCD34D' }]}>
+                  <Text style={[styles.zonePillText, { color: '#FCD34D' }]}>25+ SHARPEN</Text>
                 </View>
+                <Text style={styles.zoneDescription}>Below average - focus area for improvement</Text>
+              </View>
 
-                <View style={styles.zoneRow}>
-                  <View style={[styles.zoneBadge, { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: '#ef4444' }]}>
-                    <Text style={[styles.zoneBadgeValue, { color: '#EF4444' }]}>&lt;25</Text>
-                  </View>
-                  <View style={styles.zoneInfo}>
-                    <Text style={[styles.zoneLabel, { color: '#EF4444' }]}>BUILD</Text>
-                    <Text style={styles.zoneDescription}>Priority area - requires dedicated training</Text>
-                  </View>
+              <View style={styles.zoneRow}>
+                <View style={[styles.zonePill, { borderColor: '#EF4444' }]}>
+                  <Text style={[styles.zonePillText, { color: '#EF4444' }]}>&lt;25 BUILD</Text>
                 </View>
+                <Text style={styles.zoneDescription}>Priority area - requires dedicated training</Text>
               </View>
             </View>
           </>
@@ -751,9 +728,9 @@ export default function TestDetailScreen({ route, navigation }: any) {
 function TestHistoryChart({ data }: { data: TestMetric[] }) {
   if (data.length === 0) return null;
 
-  const chartWidth = SCREEN_WIDTH - 64;
-  const chartHeight = 280;
-  const padding = { top: 30, right: 30, bottom: 50, left: 50 };
+  const chartWidth = SCREEN_WIDTH - 32;
+  const chartHeight = 240;
+  const padding = { top: 14, right: 4, bottom: 26, left: 40 };
   const innerWidth = chartWidth - padding.left - padding.right;
   const innerHeight = chartHeight - padding.top - padding.bottom;
 
@@ -807,10 +784,11 @@ function TestHistoryChart({ data }: { data: TestMetric[] }) {
               strokeWidth={1}
             />
             <SvgText
-              x={padding.left - 8}
-              y={line.y + 4}
-              fill="rgba(255,255,255,0.4)"
-              fontSize={10}
+              x={padding.left - 6}
+              y={line.y + 3}
+              fill={STEEL.mute}
+              fontSize={9.5}
+              fontWeight="600"
               textAnchor="end"
             >
               {line.value.toFixed(0)}
@@ -818,7 +796,7 @@ function TestHistoryChart({ data }: { data: TestMetric[] }) {
           </React.Fragment>
         ))}
 
-        {/* Bars */}
+        {/* Bars: neutral fill + solid zone-colour cap */}
         {data.map((point, index) => {
           const x = getX(index);
           const y = getY(point.value);
@@ -827,26 +805,21 @@ function TestHistoryChart({ data }: { data: TestMetric[] }) {
 
           return (
             <React.Fragment key={`bar-${index}`}>
-              {/* Bar */}
               <Rect
                 x={x - barWidth / 2}
                 y={y}
                 width={barWidth}
                 height={barHeight}
-                fill={color}
-                opacity={0.8}
-                rx={3}
+                fill="rgba(255,255,255,0.06)"
+                rx={4}
               />
-              {/* Bar border */}
               <Rect
                 x={x - barWidth / 2}
                 y={y}
                 width={barWidth}
-                height={barHeight}
-                fill="none"
-                stroke={color}
-                strokeWidth={1.5}
-                rx={3}
+                height={Math.min(3, barHeight)}
+                fill={color}
+                rx={1.5}
               />
             </React.Fragment>
           );
@@ -876,10 +849,10 @@ function TestHistoryChart({ data }: { data: TestMetric[] }) {
               key={`point-${index}`}
               cx={x}
               cy={y}
-              r={5}
+              r={4}
               fill={color}
               stroke="#000"
-              strokeWidth={2}
+              strokeWidth={1.5}
             />
           );
         })}
@@ -894,9 +867,10 @@ function TestHistoryChart({ data }: { data: TestMetric[] }) {
             <SvgText
               key={`label-${index}`}
               x={x}
-              y={chartHeight - 10}
-              fill="rgba(255,255,255,0.5)"
-              fontSize={9}
+              y={chartHeight - 8}
+              fill={STEEL.mute}
+              fontSize={9.5}
+              fontWeight="600"
               textAnchor="middle"
             >
               {dateStr}
@@ -909,421 +883,92 @@ function TestHistoryChart({ data }: { data: TestMetric[] }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0A0A0A',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    color: '#9CA3AF',
-    marginTop: 12,
-    fontSize: 14,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-  },
-  backButton: {
-    padding: 8,
-    marginRight: 8,
-  },
-  headerText: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  content: {
-    flex: 1,
-    padding: 16,
-  },
-  noDataContainer: {
-    alignItems: 'center',
-    padding: 40,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  noDataTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#fff',
-    marginTop: 16,
-  },
-  noDataText: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  metricDropdown: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    padding: 12,
-    marginBottom: 12,
-  },
-  metricDropdownLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  primaryBadge: {
-    backgroundColor: '#9BDDFF',
-    borderRadius: 6,
-    padding: 4,
-    marginRight: 10,
-  },
-  metricDropdownTextContainer: {
-    flex: 1,
-  },
-  metricDropdownLabel: {
-    fontSize: 10,
-    color: '#6B7280',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  metricDropdownValue: {
-    fontSize: 15,
-    color: '#fff',
-    fontWeight: '600',
-  },
-  metricDropdownRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sampleSizeBadge: {
-    backgroundColor: 'rgba(155, 221, 255, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  sampleSizeBadgeText: {
-    fontSize: 10,
-    color: '#9BDDFF',
-    fontWeight: '600',
-  },
-  sampleSizeBadgeWeak: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  sampleSizeBadgeTextWeak: {
-    color: '#FCD34D',
-  },
-  metricCountBadge: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  metricCountText: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '600',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    gap: 8,
-  },
-  sectionHeaderText: {
-    fontSize: 11,
-    color: '#9BDDFF',
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  sectionHeaderTextOther: {
-    fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  listItemStarBadge: {
-    backgroundColor: 'rgba(155, 221, 255, 0.15)',
-    borderRadius: 4,
-    padding: 3,
-    marginRight: 10,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    justifyContent: 'flex-end',
-  },
-  modalDismissArea: {
-    flex: 1,
-  },
-  modalContent: {
-    backgroundColor: '#111',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '70%',
-    minHeight: '50%',
-    paddingBottom: 40,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  modalSubtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-    flex: 1,
-    marginLeft: 8,
-  },
-  modalClose: {
-    padding: 4,
-  },
-  searchInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    margin: 16,
-    marginTop: 12,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: '#fff',
-  },
-  metricsList: {
-    flex: 1,
-  },
-  metricListItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-  },
-  metricListItemSelected: {
-    backgroundColor: 'rgba(155, 221, 255, 0.1)',
-  },
-  metricListItemContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  metricListItemTextContainer: {
-    flex: 1,
-  },
-  metricListItemText: {
-    fontSize: 14,
-    color: '#D1D5DB',
-  },
-  metricListItemTextSelected: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  sampleSizeText: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  sampleSizeTextWeak: {
-    color: '#FCD34D',
-  },
-  noResultsContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  noResultsText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  timeRangeContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  timeButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  timeButtonSelected: {
-    backgroundColor: '#9BDDFF',
-  },
-  timeButtonText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#9CA3AF',
-  },
-  timeButtonTextSelected: {
-    color: '#000',
-  },
-  noRangeData: {
-    padding: 40,
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  noRangeDataText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 16,
-  },
-  statCard: {
-    flex: 1,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  statLabel: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#fff',
-  },
-  statSubtext: {
-    fontSize: 9,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  changeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  chartCard: {
-    backgroundColor: '#000',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    marginBottom: 24,
-  },
-  chartTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#fff',
-    marginBottom: 12,
-  },
-  chartContainer: {
-    alignItems: 'center',
-  },
-  educationSection: {
-    marginBottom: 40,
-  },
-  educationTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 16,
-  },
-  educationCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    marginBottom: 12,
-  },
-  educationCardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#9BDDFF',
-    marginBottom: 8,
-  },
-  educationCardText: {
-    fontSize: 14,
-    color: '#D1D5DB',
-    lineHeight: 22,
-  },
-  percentileGuide: {
-    backgroundColor: '#000',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  percentileGuideTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 16,
-  },
-  zoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  zoneBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  zoneBadgeValue: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  zoneInfo: {
-    flex: 1,
-  },
-  zoneLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  zoneDescription: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
+  container: { flex: 1, backgroundColor: STEEL.bg },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { color: STEEL.sub, marginTop: 12, fontSize: 14 },
+  content: { flex: 1, paddingHorizontal: 16 },
+
+  // Empty states — neutral hairline boxes
+  noDataContainer: { alignItems: 'center', padding: 36, marginTop: 14, borderRadius: 12, borderWidth: 1, borderColor: STEEL.hair },
+  noDataTitle: { fontSize: 16, fontWeight: '800', color: '#fff', marginTop: 14 },
+  noDataText: { fontSize: 13, color: STEEL.mute, textAlign: 'center', marginTop: 6 },
+  noRangeData: { padding: 28, marginTop: 16, alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: STEEL.hair },
+  noRangeDataText: { fontSize: 13, color: STEEL.mute },
+
+  // Metric picker (Performance-style)
+  metricDropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: STEEL.card, borderRadius: 12, height: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: STEEL.rule, marginTop: 14 },
+  metricDropdownLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 },
+  starBadge: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(155,221,255,0.45)', justifyContent: 'center', alignItems: 'center' },
+  metricDropdownTextContainer: { flex: 1 },
+  metricDropdownLabel: { fontSize: 10, color: STEEL.mute, fontWeight: '800', letterSpacing: 1.2 },
+  metricDropdownValue: { fontSize: 14, color: '#fff', fontWeight: '700', marginTop: 1 },
+  metricDropdownRight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 8 },
+  sampleSizeBadge: { borderWidth: 1, borderColor: STEEL.hair, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
+  sampleSizeBadgeText: { fontSize: 11.5, color: STEEL.sub, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  sampleSizeBadgeTextWeak: { color: '#FCD34D' },
+  metricCountBadge: { backgroundColor: '#1b2430', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  metricCountText: { fontSize: 11.5, color: '#fff', fontWeight: '800', fontVariant: ['tabular-nums'] },
+
+  // Bottom-sheet metric list
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end' },
+  modalDismissArea: { flex: 1 },
+  modalContent: { backgroundColor: STEEL.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: STEEL.rule, maxHeight: '70%', minHeight: '50%', paddingBottom: 40 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: STEEL.rule },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: '#fff', letterSpacing: -0.3 },
+  modalSubtitle: { fontSize: 12, color: STEEL.mute, flex: 1, marginLeft: 8 },
+  modalClose: { padding: 4 },
+  searchInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: STEEL.bg, margin: 16, marginTop: 12, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, gap: 10, borderWidth: 1, borderColor: STEEL.rule },
+  searchInput: { flex: 1, fontSize: 15, color: '#fff' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  sectionHeaderRule: { borderTopWidth: 1, borderTopColor: STEEL.hair },
+  sectionHeaderText: { fontSize: 10, color: STEEL.force, fontWeight: '800', letterSpacing: 1.3 },
+  sectionHeaderTextOther: { fontSize: 10, color: STEEL.mute, fontWeight: '800', letterSpacing: 1.3 },
+  metricsList: { flex: 1 },
+  metricListItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: STEEL.rule },
+  metricListItemSelected: { backgroundColor: '#1b2430' },
+  metricListItemContent: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  listStarBadge: { marginRight: 10 },
+  metricListItemTextContainer: { flex: 1 },
+  metricListItemText: { fontSize: 14, color: STEEL.day },
+  metricListItemTextSelected: { color: '#fff', fontWeight: '700' },
+  sampleSizeText: { fontSize: 11, color: STEEL.mute, marginTop: 2 },
+  sampleSizeTextWeak: { color: '#FCD34D' },
+  noResultsContainer: { padding: 40, alignItems: 'center', gap: 8 },
+  noResultsText: { fontSize: 14, color: STEEL.mute },
+
+  // Range chips (steel)
+  timeRangeContainer: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  timeButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule },
+  timeButtonSelected: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
+  timeButtonText: { fontSize: 12.5, fontWeight: '700', color: STEEL.sub },
+  timeButtonTextSelected: { color: '#fff' },
+
+  // KPI row (no cards)
+  kpiSection: { paddingTop: 16, paddingBottom: 18 },
+  kpiRow: { flexDirection: 'row', gap: 12 },
+  kpi: { flex: 1 },
+  kLabel: { color: STEEL.mute, fontSize: 10, fontWeight: '800', letterSpacing: 1.3 },
+  kVal: { color: '#fff', fontSize: 24, lineHeight: 27, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'], marginTop: 4 },
+  kValInline: { marginTop: 0 },
+  kSub: { color: STEEL.mute, fontSize: 10.5, fontWeight: '600', marginTop: 3 },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4 },
+
+  // Hairline sections
+  section: { paddingVertical: 18, borderTopWidth: 1, borderTopColor: STEEL.hair },
+  lastSection: { paddingBottom: 40 },
+  eyebrowRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14, gap: 12 },
+  eyebrow: { color: '#e5e7eb', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  eyebrowNote: { color: STEEL.mute, fontSize: 11, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  chartContainer: { alignItems: 'center' },
+
+  // About this test
+  eduHeading: { color: STEEL.mute, fontSize: 10, fontWeight: '800', letterSpacing: 1.3, marginTop: 14, marginBottom: 4 },
+  eduText: { color: STEEL.sub, fontSize: 13, lineHeight: 19 },
+
+  // Percentile guide
+  zoneRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: STEEL.rule },
+  zoneRowFirst: { borderTopWidth: 0, paddingTop: 0 },
+  zonePill: { width: 104, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center' },
+  zonePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  zoneDescription: { flex: 1, color: STEEL.sub, fontSize: 12 },
 });

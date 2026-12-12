@@ -48,6 +48,7 @@ import {
 } from '../lib/armcare/zones';
 import { softFill, softStroke } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Segmented } from '../components/hitting/steel';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Types
@@ -83,7 +84,8 @@ const RANGE_OPTIONS: { label: string; value: DateRange }[] = [
   { label: 'All', value: 0 },
 ];
 
-const ACCENT = '#F87171';
+// UI chrome (spinner, refresh, CTA) is steel-kit ice. Zone colours are data.
+const ICE = STEEL.force;
 
 // ─────────────────────────────────────────────────────────────────────────
 // Screen
@@ -181,7 +183,7 @@ export default function ArmCareScreen() {
         contentContainerStyle={[styles.body, tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} colors={[ACCENT]} progressBackgroundColor="#1A1A1A" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ICE} colors={[ICE]} progressBackgroundColor="#1A1A1A" />
         }
       >
         <Header
@@ -193,7 +195,7 @@ export default function ArmCareScreen() {
 
         {loading && sessions.length === 0 ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color={ACCENT} />
+            <ActivityIndicator color={ICE} />
           </View>
         ) : sessions.length === 0 ? (
           <EmptyState />
@@ -236,16 +238,15 @@ function Header({
 }) {
   return (
     <View style={styles.headerWrap}>
-      <View style={styles.headerTop}>
-        <Pressable onPress={onBack} hitSlop={10} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={20} color="#9ca3af" />
-          <Text style={styles.backText}>Back</Text>
-        </Pressable>
+      {/* Steel kit header — bleeds out of the body padding so its own 16px
+          inset lines up with the content. */}
+      <View style={styles.headerBleed}>
+        <ScreenHeader
+          title="Arm Care"
+          subtitle={athleteName || undefined}
+          onBack={onBack}
+        />
       </View>
-      <Text style={styles.title}>Arm Care</Text>
-      {athleteName ? (
-        <Text style={styles.subtitle}>{athleteName}</Text>
-      ) : null}
 
       <View style={styles.rangeRow}>
         {RANGE_OPTIONS.map((opt) => {
@@ -255,6 +256,8 @@ function Header({
               key={opt.value}
               onPress={() => setRange(opt.value)}
               style={[styles.rangeChip, active && styles.rangeChipActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
             >
               <Text
                 style={[styles.rangeChipText, active && styles.rangeChipTextActive]}
@@ -486,9 +489,15 @@ function AnalysisTabs({ latest }: { latest: SessionRow | null }) {
   return (
     <View style={styles.analysisCard}>
       <View style={styles.tabRow}>
-        <TabBtn label="SVR" active={tab === 'svr'} onPress={() => setTab('svr')} />
-        <TabBtn label="Arm Strength" active={tab === 'strength'} onPress={() => setTab('strength')} />
-        <TabBtn label="Shoulder Balance" active={tab === 'balance'} onPress={() => setTab('balance')} />
+        <Segmented<AnalysisTab>
+          options={[
+            { key: 'svr', label: 'SVR' },
+            { key: 'strength', label: 'Arm Strength' },
+            { key: 'balance', label: 'Shoulder Balance' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
       </View>
 
       <View style={styles.zoneLegend}>
@@ -501,29 +510,6 @@ function AnalysisTabs({ latest }: { latest: SessionRow | null }) {
       {tab === 'strength' && <ArmStrengthTabContent latest={latest} />}
       {tab === 'balance' && <ShoulderBalanceTabContent latest={latest} />}
     </View>
-  );
-}
-
-function TabBtn({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} style={[styles.tabBtn, active && styles.tabBtnActive]}>
-      <Text
-        style={[styles.tabBtnText, active && styles.tabBtnTextActive]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.85}
-      >
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -1493,7 +1479,7 @@ function fmtDate(iso: string): string {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: STEEL.bg,
   },
   body: {
     paddingHorizontal: 16,
@@ -1510,56 +1496,34 @@ const styles = StyleSheet.create({
   },
   // ─── Header ───
   headerWrap: {
-    paddingTop: 8,
     paddingBottom: 16,
-    gap: 8,
   },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    gap: 4,
-  },
-  backText: {
-    color: '#9ca3af',
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    color: '#9ca3af',
-    fontSize: 14,
+  headerBleed: {
+    marginHorizontal: -16,
   },
   rangeRow: {
     flexDirection: 'row',
-    gap: 6,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 2,
   },
-  // Range "chips" sit naked on the canvas — only the active one shows a
-  // tinted underline. No surrounding pill fills (per the no-container rule).
+  // Steel kit pill chips (same look as TimeChips in components/hitting/steel).
   rangeChip: {
-    paddingHorizontal: 4,
-    paddingVertical: 6,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
   },
   rangeChipActive: {
-    borderBottomColor: ACCENT,
+    backgroundColor: '#1b2430',
+    borderColor: '#2a3442',
   },
   rangeChipText: {
-    color: '#6b7280',
-    fontSize: 13,
+    color: STEEL.sub,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.4,
   },
   rangeChipTextActive: {
     color: '#fff',
@@ -1847,13 +1811,13 @@ const styles = StyleSheet.create({
   },
   emptyCta: {
     marginTop: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 10,
-    backgroundColor: ACCENT,
-    borderRadius: 12,
+    backgroundColor: ICE,
+    borderRadius: 999,
   },
   emptyCtaText: {
-    color: '#0A0A0A',
+    color: '#000',
     fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.3,
@@ -1949,39 +1913,14 @@ const styles = StyleSheet.create({
   },
   // ─────────────────────────────────────────────────────────
   // Analysis tabs (SVR / Arm Strength / Shoulder Balance)
-  // No container — bare tab strip with underline indicator.
+  // Steel kit Segmented control.
   // ─────────────────────────────────────────────────────────
   analysisCard: {
     paddingTop: 8,
     paddingBottom: 8,
   },
   tabRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
     marginBottom: 14,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-    marginBottom: -1, // overlap the row hairline so the active border reads as one line
-  },
-  tabBtnActive: {
-    borderBottomColor: ACCENT,
-  },
-  tabBtnText: {
-    color: '#6b7280',
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  tabBtnTextActive: {
-    color: '#fff',
   },
   zoneLegend: {
     flexDirection: 'row',

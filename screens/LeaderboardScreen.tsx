@@ -9,11 +9,10 @@ import {
   RefreshControl,
   Dimensions,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { glowShadow, softFill } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Segmented } from '../components/hitting/steel';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -39,10 +38,6 @@ interface LeaderboardData {
 interface Technology {
   id: string;
   name: string;
-  icon: string;
-  iconType: 'ionicons' | 'materialcommunity';
-  gradientColors: [string, string];
-  color: string;
   hasDualColumns?: boolean;
   swingMetrics?: { value: string; label: string }[];
   battedBallMetrics?: { value: string; label: string }[];
@@ -53,10 +48,6 @@ const TECHNOLOGIES: Technology[] = [
   {
     id: 'hitting',
     name: 'Hitting',
-    icon: 'crosshairs',
-    iconType: 'materialcommunity',
-    gradientColors: ['#F59E0B', '#EA580C'],
-    color: '#FFB800',
     hasDualColumns: true,
     swingMetrics: [
       { value: 'bat_speed', label: 'Bat Speed' },
@@ -75,10 +66,6 @@ const TECHNOLOGIES: Technology[] = [
   {
     id: 'pitching',
     name: 'Pitching',
-    icon: 'baseball',
-    iconType: 'materialcommunity',
-    gradientColors: ['#EF4444', '#E11D48'],
-    color: '#FF3B30',
     metrics: [
       { value: 'rel_speed', label: 'Velocity' },
       { value: 'stuff_plus', label: 'Stuff+' },
@@ -87,10 +74,6 @@ const TECHNOLOGIES: Technology[] = [
   {
     id: 'force',
     name: 'Force',
-    icon: 'flash',
-    iconType: 'ionicons',
-    gradientColors: ['#22D3EE', '#3B82F6'],
-    color: '#9BDDFF',
     metrics: [
       { value: 'cmj_jump_height_trial_value', label: 'CMJ Jump Height' },
       { value: 'cmj_peak_takeoff_power_trial_value', label: 'CMJ Peak Power' },
@@ -105,10 +88,6 @@ const TECHNOLOGIES: Technology[] = [
   {
     id: 'armcare',
     name: 'Arm Care',
-    icon: 'trending-up',
-    iconType: 'ionicons',
-    gradientColors: ['#4ADE80', '#059669'],
-    color: '#34C759',
     metrics: [
       { value: 'arm_score', label: 'Arm Score' },
       { value: 'total_strength', label: 'Total Strength' },
@@ -120,11 +99,11 @@ const TECHNOLOGIES: Technology[] = [
 ];
 
 const PLAY_LEVELS = [
-  { value: '', label: 'All Levels', gradientColors: ['#4B5563', '#374151'] as [string, string] },
-  { value: 'Youth', label: 'Youth', gradientColors: ['#EAB308', '#D97706'] as [string, string] },
-  { value: 'High School', label: 'High School', gradientColors: ['#22C55E', '#059669'] as [string, string] },
-  { value: 'College', label: 'College', gradientColors: ['#3B82F6', '#4F46E5'] as [string, string] },
-  { value: 'Pro', label: 'Pro', gradientColors: ['#A855F7', '#7C3AED'] as [string, string] },
+  { value: '', label: 'All Levels' },
+  { value: 'Youth', label: 'Youth' },
+  { value: 'High School', label: 'High School' },
+  { value: 'College', label: 'College' },
+  { value: 'Pro', label: 'Pro' },
 ];
 
 const TIME_PERIODS = [
@@ -134,6 +113,40 @@ const TIME_PERIODS = [
   { value: 'week', label: 'This Week' },
   { value: 'day', label: 'Today' },
 ];
+
+function FilterChips<T extends { value: string; label: string }>({
+  label,
+  items,
+  selected,
+  onSelect,
+  first,
+}: {
+  label: string;
+  items: T[];
+  selected: string;
+  onSelect: (v: string) => void;
+  first?: boolean;
+}) {
+  return (
+    <View>
+      <Text style={[styles.kLabel, first && styles.kLabelFirst]}>{label}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {items.map((item) => {
+          const on = selected === item.value;
+          return (
+            <TouchableOpacity
+              key={item.value}
+              style={[styles.chip, on && styles.chipOn]}
+              onPress={() => onSelect(item.value)}
+            >
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>{item.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 export default function LeaderboardScreen({ navigation }: any) {
   const tabPad = useTabBarPadding();
@@ -649,94 +662,52 @@ export default function LeaderboardScreen({ navigation }: any) {
 
   function getRankDisplay(rank: number) {
     if (rank === 1) {
-      return (
-        <View style={styles.rankCrown}>
-          <View style={styles.rankCrownGlow} />
-          <Ionicons name="trophy" size={32} color="#FFB800" />
-        </View>
-      );
+      return <Ionicons name="trophy" size={20} color="#FFB800" />;
     }
     if (rank === 2) {
-      return (
-        <View style={styles.rankMedal}>
-          <Ionicons name="medal" size={28} color="#D1D5DB" />
-        </View>
-      );
+      return <Ionicons name="medal" size={20} color="#D1D5DB" />;
     }
     if (rank === 3) {
-      return (
-        <View style={styles.rankMedal}>
-          <Ionicons name="medal" size={28} color="#FB923C" />
-        </View>
-      );
+      return <Ionicons name="medal" size={20} color="#FB923C" />;
     }
-    return (
-      <View style={styles.rankNumber}>
-        <Text style={styles.rankNumberText}>{rank}</Text>
-      </View>
-    );
+    return <Text style={styles.rankNumberText}>{rank}</Text>;
   }
 
-  function getPlayLevelBadge(level: string) {
+  function getPlayLevelTag(level: string) {
+    if (!level) return null;
     const levelConfig = PLAY_LEVELS.find((l) => l.value === level);
     if (!levelConfig) return null;
 
     return (
-      <LinearGradient colors={levelConfig.gradientColors} style={styles.playLevelBadge}>
-        <Text style={styles.playLevelBadgeText}>{level}</Text>
-      </LinearGradient>
+      <View style={styles.levelTag}>
+        <Text style={styles.levelTagText}>{level.toUpperCase()}</Text>
+      </View>
     );
   }
 
-  function renderTechIcon(tech: Technology, isActive: boolean) {
-    const color = isActive ? tech.color : '#9CA3AF';
-    const size = 20;
-
-    if (tech.iconType === 'ionicons') {
-      return <Ionicons name={tech.icon as any} size={size} color={color} />;
-    }
-    return <MaterialCommunityIcons name={tech.icon as any} size={size} color={color} />;
-  }
-
-  function CompactCard({ entry, tech }: { entry: LeaderboardEntry; tech: Technology }) {
+  function CompactCard({ entry, first }: { entry: LeaderboardEntry; first: boolean }) {
     return (
-      <View
-        style={[
-          styles.compactCard,
-          entry.rank <= 3 && { shadowColor: glowShadow(tech.color), shadowOpacity: 0.3, shadowRadius: 8 },
-        ]}
-      >
-        {entry.rank <= 3 && (
-          <LinearGradient
-            colors={[...tech.gradientColors.map((c) => softFill(c, '15'))] as [string, string]}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
+      <View style={[styles.row, first && styles.rowFirst]}>
+        {/* Rank */}
+        <View style={styles.rowRank}>{getRankDisplay(entry.rank)}</View>
 
-        <View style={styles.compactCardContent}>
-          {/* Rank */}
-          <View style={styles.compactCardRank}>{getRankDisplay(entry.rank)}</View>
-
-          {/* Info */}
-          <View style={styles.compactCardInfo}>
-            <Text style={styles.compactCardName} numberOfLines={1}>
-              {entry.athlete_name}
+        {/* Info */}
+        <View style={styles.rowInfo}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {entry.athlete_name}
+          </Text>
+          <View style={styles.rowMeta}>
+            {getPlayLevelTag(entry.play_level)}
+            <Text style={styles.rowDate}>
+              {new Date(entry.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
             </Text>
-            <View style={styles.compactCardMeta}>
-              {getPlayLevelBadge(entry.play_level)}
-              <Text style={styles.compactCardDate}>
-                {new Date(entry.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-              </Text>
-            </View>
           </View>
+        </View>
 
-          {/* Value */}
-          <View style={styles.compactCardValue}>
-            <Text style={[styles.compactCardValueText, { color: tech.color }]}>
-              {entry.value.toFixed(1)}
-            </Text>
-            <Text style={styles.compactCardUnit}>{entry.unit}</Text>
-          </View>
+        {/* Value */}
+        <View style={styles.rowValue}>
+          <Text style={styles.rowValueText}>{entry.value.toFixed(1)}</Text>
+          <Text style={styles.rowUnit}>{entry.unit}</Text>
         </View>
       </View>
     );
@@ -746,9 +717,45 @@ export default function LeaderboardScreen({ navigation }: any) {
     return (
       <View style={styles.emptyState}>
         <View style={styles.emptyStateIcon}>
-          <Ionicons name="trophy-outline" size={32} color="#4B5563" />
+          <Ionicons name="trophy-outline" size={28} color={STEEL.mute} />
         </View>
         <Text style={styles.emptyStateText}>{message}</Text>
+      </View>
+    );
+  }
+
+  function BoardSection({
+    title,
+    note,
+    first,
+    entries,
+    keyPrefix,
+    emptyMessage,
+  }: {
+    title: string;
+    note: string;
+    first: boolean;
+    entries: LeaderboardEntry[] | undefined;
+    keyPrefix?: string;
+    emptyMessage: string;
+  }) {
+    return (
+      <View style={[styles.section, !first && styles.sectionRuled]}>
+        <View style={styles.eyebrowRow}>
+          <Text style={styles.eyebrow}>{title}</Text>
+          {note ? <Text style={styles.eyebrowNote}>{note}</Text> : null}
+        </View>
+        {entries && entries.length > 0 ? (
+          entries.map((entry, index) => (
+            <CompactCard
+              key={keyPrefix ? `${keyPrefix}-${entry.athlete_id}-${index}` : entry.athlete_id}
+              entry={entry}
+              first={index === 0}
+            />
+          ))
+        ) : (
+          <EmptyState message={emptyMessage} />
+        )}
       </View>
     );
   }
@@ -758,132 +765,63 @@ export default function LeaderboardScreen({ navigation }: any) {
     fetchLeaderboard();
   };
 
+  const swingMetricLabel = currentTech.swingMetrics?.find((m) => m.value === selectedSwingMetric)?.label ?? '';
+  const battedBallMetricLabel =
+    currentTech.battedBallMetrics?.find((m) => m.value === selectedBattedBallMetric)?.label ?? '';
+  const singleMetricLabel = currentTech.metrics?.find((m) => m.value === selectedMetric)?.label ?? '';
+  const topNote = (label: string) => (label ? `${label} · top 10` : '');
+
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-
+        <View style={styles.headerRow}>
           <View style={styles.headerTitle}>
-            <View style={styles.headerTitleIcon}>
-              <Ionicons name="trophy" size={20} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.headerTitleText, { color: currentTech.color }]}>LEADERBOARD</Text>
+            <ScreenHeader title="Leaderboard" onBack={() => navigation.goBack()} />
           </View>
-
-          <TouchableOpacity onPress={() => setShowFilters(!showFilters)} style={styles.filterButton}>
-            <Ionicons name="options" size={20} color={showFilters ? '#FFFFFF' : '#9CA3AF'} />
+          <TouchableOpacity
+            onPress={() => setShowFilters(!showFilters)}
+            style={[styles.filterButton, showFilters && styles.filterButtonOn]}
+          >
+            <Ionicons name="options" size={18} color={showFilters ? '#FFFFFF' : STEEL.sub} />
           </TouchableOpacity>
         </View>
 
-        {/* Tech Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.techTabs}>
-          {TECHNOLOGIES.map((tech) => {
-            const isActive = selectedTech === tech.id;
-            return (
-              <TouchableOpacity
-                key={tech.id}
-                onPress={() => setSelectedTech(tech.id)}
-                style={[styles.techTab, isActive && styles.techTabActive]}
-              >
-                {isActive && (
-                  <LinearGradient
-                    colors={[...tech.gradientColors.map((c) => softFill(c, '20'))] as [string, string]}
-                    style={StyleSheet.absoluteFill}
-                  />
-                )}
-                {renderTechIcon(tech, isActive)}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Filters */}
-        {showFilters && (
-          <View style={styles.filtersContainer}>
-            {/* Metric Selection */}
-            {currentTech.hasDualColumns ? (
-              <View style={styles.filterRow}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
-                  {currentTech.swingMetrics?.map((m) => (
-                    <TouchableOpacity
-                      key={m.value}
-                      style={[styles.filterChip, selectedSwingMetric === m.value && styles.filterChipActive]}
-                      onPress={() => setSelectedSwingMetric(m.value)}
-                    >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          selectedSwingMetric === m.value && styles.filterChipTextActive,
-                        ]}
-                      >
-                        {m.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : (
-              <View style={styles.filterRow}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
-                  {currentTech.metrics?.map((m) => (
-                    <TouchableOpacity
-                      key={m.value}
-                      style={[styles.filterChip, selectedMetric === m.value && styles.filterChipActive]}
-                      onPress={() => setSelectedMetric(m.value)}
-                    >
-                      <Text
-                        style={[styles.filterChipText, selectedMetric === m.value && styles.filterChipTextActive]}
-                      >
-                        {m.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* Play Level & Time Period */}
-            <View style={styles.filterRow}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
-                {PLAY_LEVELS.map((level) => (
-                  <TouchableOpacity
-                    key={level.value}
-                    style={[styles.filterChip, playLevel === level.value && styles.filterChipActive]}
-                    onPress={() => setPlayLevel(level.value)}
-                  >
-                    <Text
-                      style={[styles.filterChipText, playLevel === level.value && styles.filterChipTextActive]}
-                    >
-                      {level.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-
-            <View style={styles.filterRow}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
-                {TIME_PERIODS.map((period) => (
-                  <TouchableOpacity
-                    key={period.value}
-                    style={[styles.filterChip, timePeriod === period.value && styles.filterChipActive]}
-                    onPress={() => setTimePeriod(period.value)}
-                  >
-                    <Text
-                      style={[styles.filterChipText, timePeriod === period.value && styles.filterChipTextActive]}
-                    >
-                      {period.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
+        <View style={styles.headerBody}>
+          {/* Tech switcher */}
+          <View style={styles.segWrap}>
+            <Segmented
+              options={TECHNOLOGIES.map((tech) => ({ key: tech.id, label: tech.name }))}
+              value={selectedTech}
+              onChange={setSelectedTech}
+            />
           </View>
-        )}
+
+          {/* Filters */}
+          {showFilters && (
+            <View style={styles.filtersContainer}>
+              {currentTech.hasDualColumns ? (
+                <FilterChips
+                  first
+                  label="METRIC"
+                  items={currentTech.swingMetrics ?? []}
+                  selected={selectedSwingMetric}
+                  onSelect={setSelectedSwingMetric}
+                />
+              ) : (
+                <FilterChips
+                  first
+                  label="METRIC"
+                  items={currentTech.metrics ?? []}
+                  selected={selectedMetric}
+                  onSelect={setSelectedMetric}
+                />
+              )}
+              <FilterChips label="LEVEL" items={PLAY_LEVELS} selected={playLevel} onSelect={setPlayLevel} />
+              <FilterChips label="PERIOD" items={TIME_PERIODS} selected={timePeriod} onSelect={setTimePeriod} />
+            </View>
+          )}
+        </View>
       </View>
 
       {/* Content */}
@@ -894,43 +832,36 @@ export default function LeaderboardScreen({ navigation }: any) {
       >
         {loading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={currentTech.color} />
+            <ActivityIndicator size="large" color={STEEL.force} />
             <Text style={styles.loadingText}>Loading...</Text>
           </View>
         ) : currentTech.hasDualColumns ? (
-          <View style={styles.dualColumns}>
-            {/* Swing Metrics */}
-            <View style={styles.column}>
-              <Text style={styles.columnTitle}>Swing Metrics</Text>
-              {swingData && swingData.leaderboard.length > 0 ? (
-                swingData.leaderboard.map((entry, index) => (
-                  <CompactCard key={`swing-${entry.athlete_id}-${index}`} entry={entry} tech={currentTech} />
-                ))
-              ) : (
-                <EmptyState message="No swing data" />
-              )}
-            </View>
-
-            {/* Batted Ball */}
-            <View style={styles.column}>
-              <Text style={styles.columnTitle}>Batted Ball</Text>
-              {battedBallData && battedBallData.leaderboard.length > 0 ? (
-                battedBallData.leaderboard.map((entry, index) => (
-                  <CompactCard key={`batted-${entry.athlete_id}-${index}`} entry={entry} tech={currentTech} />
-                ))
-              ) : (
-                <EmptyState message="No batted ball data" />
-              )}
-            </View>
-          </View>
-        ) : data && data.leaderboard.length > 0 ? (
-          <View style={styles.singleColumn}>
-            {data.leaderboard.map((entry) => (
-              <CompactCard key={entry.athlete_id} entry={entry} tech={currentTech} />
-            ))}
-          </View>
+          <>
+            <BoardSection
+              first
+              title="SWING METRICS"
+              note={topNote(swingMetricLabel)}
+              entries={swingData?.leaderboard}
+              keyPrefix="swing"
+              emptyMessage="No swing data"
+            />
+            <BoardSection
+              first={false}
+              title="BATTED BALL"
+              note={topNote(battedBallMetricLabel)}
+              entries={battedBallData?.leaderboard}
+              keyPrefix="batted"
+              emptyMessage="No batted ball data"
+            />
+          </>
         ) : (
-          <EmptyState message="No rankings available" />
+          <BoardSection
+            first
+            title={(singleMetricLabel || currentTech.name).toUpperCase()}
+            note={topNote(singleMetricLabel)}
+            entries={data?.leaderboard}
+            emptyMessage="No rankings available"
+          />
         )}
       </ScrollView>
     </View>
@@ -940,118 +871,90 @@ export default function LeaderboardScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: STEEL.bg,
   },
   header: {
-    backgroundColor: 'rgba(0, 0, 0, 0.9)',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-    paddingTop: 50,
+    paddingTop: 42,
   },
-  headerTop: {
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
   },
   headerTitle: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  headerTitleIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitleText: {
-    fontSize: 20,
-    fontWeight: '900',
-    letterSpacing: 1,
+    minWidth: 0,
   },
   filterButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: STEEL.rule,
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 16,
+    marginBottom: 10,
   },
-  techTabs: {
-    paddingHorizontal: 12,
-    paddingBottom: 12,
+  filterButtonOn: {
+    backgroundColor: '#1b2430',
+    borderColor: '#2a3442',
   },
-  techTab: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 8,
-    overflow: 'hidden',
+  headerBody: {
+    paddingHorizontal: 16,
   },
-  techTabActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  segWrap: {
+    marginTop: 14,
+    marginBottom: 4,
   },
   filtersContainer: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    borderTopColor: STEEL.rule,
+    marginTop: 12,
+    paddingTop: 12,
+  },
+  kLabel: {
+    color: STEEL.mute,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  kLabelFirst: {
+    marginTop: 0,
+  },
+  chips: {
     gap: 8,
+    paddingVertical: 2,
   },
-  filterRow: {
-    flexDirection: 'row',
-  },
-  filterScroll: {
-    flexGrow: 0,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    marginRight: 8,
+    borderColor: STEEL.rule,
   },
-  filterChipActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderColor: 'rgba(255, 255, 255, 0.3)',
+  chipOn: {
+    backgroundColor: '#1b2430',
+    borderColor: '#2a3442',
   },
-  filterChipText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    fontWeight: '500',
+  chipText: {
+    color: STEEL.sub,
+    fontSize: 12.5,
+    fontWeight: '700',
   },
-  filterChipTextActive: {
+  chipTextOn: {
     color: '#FFFFFF',
   },
   content: {
     flex: 1,
   },
   contentContainer: {
-    padding: 12,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 100,
   },
   loadingContainer: {
@@ -1063,137 +966,125 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#9CA3AF',
+    color: STEEL.mute,
   },
-  dualColumns: {
-    gap: 24,
+  section: {
+    paddingVertical: 18,
   },
-  column: {
-    gap: 8,
+  sectionRuled: {
+    borderTopWidth: 1,
+    borderTopColor: STEEL.hair,
   },
-  columnTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 8,
-    paddingHorizontal: 8,
+  eyebrowRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 14,
   },
-  singleColumn: {
-    gap: 8,
+  eyebrow: {
+    color: '#e5e7eb',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 2,
   },
-  compactCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    overflow: 'hidden',
-    marginBottom: 8,
+  eyebrowNote: {
+    color: STEEL.mute,
+    fontSize: 11,
+    fontWeight: '600',
   },
-  compactCardContent: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
     gap: 12,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
   },
-  compactCardRank: {
-    width: 44,
-    justifyContent: 'center',
+  rowFirst: {
+    borderTopWidth: 0,
+  },
+  rowRank: {
+    width: 30,
     alignItems: 'center',
-  },
-  rankCrown: {
-    position: 'relative',
     justifyContent: 'center',
-    alignItems: 'center',
-  },
-  rankCrownGlow: {
-    position: 'absolute',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#FFB800',
-    opacity: 0.2,
-  },
-  rankMedal: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  rankNumber: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   rankNumberText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: STEEL.sub,
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
   },
-  compactCardInfo: {
+  rowInfo: {
     flex: 1,
     minWidth: 0,
   },
-  compactCardName: {
-    fontSize: 16,
-    fontWeight: '700',
+  rowName: {
     color: '#FFFFFF',
-    marginBottom: 4,
+    fontSize: 14.5,
+    fontWeight: '700',
   },
-  compactCardMeta: {
+  rowMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 3,
   },
-  compactCardDate: {
+  levelTag: {
+    borderWidth: 1,
+    borderColor: STEEL.hair,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  levelTagText: {
+    color: STEEL.sub,
     fontSize: 10,
-    color: '#6B7280',
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
-  compactCardValue: {
+  rowDate: {
+    color: STEEL.mute,
+    fontSize: 11.5,
+  },
+  rowValue: {
     alignItems: 'flex-end',
   },
-  compactCardValueText: {
-    fontSize: 24,
-    fontWeight: '900',
-  },
-  compactCardUnit: {
-    fontSize: 10,
-    color: '#6B7280',
-    textTransform: 'uppercase',
-  },
-  playLevelBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-  },
-  playLevelBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+  rowValueText: {
     color: '#FFFFFF',
+    fontSize: 20,
+    lineHeight: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  rowUnit: {
+    color: STEEL.mute,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginTop: 3,
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 64,
-    gap: 16,
+    paddingVertical: 48,
+    gap: 14,
   },
   emptyStateIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: STEEL.rule,
     justifyContent: 'center',
     alignItems: 'center',
   },
   emptyStateText: {
-    fontSize: 14,
-    color: '#9CA3AF',
+    fontSize: 13,
+    color: STEEL.mute,
     textAlign: 'center',
   },
 });
