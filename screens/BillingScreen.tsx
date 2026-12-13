@@ -13,13 +13,17 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useStripe, initStripe, CardField, useConfirmSetupIntent } from '@stripe/stripe-react-native';
 import { stripeInitParams } from '../lib/stripePair';
-import { softFill } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Section } from '../components/hitting/steel';
+
+// Steel look: ice is the only accent; icon circles use the steel chip.
+const ICE = STEEL.force;
+const CHIP_ON = '#1b2430';
+const CHIP_ON_BORDER = '#2a3442';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://aspboostapp.vercel.app';
 
@@ -413,25 +417,27 @@ export default function BillingScreen({ navigation }: any) {
     return labels[method] || method;
   }
 
-  function getStatusColor(status: string) {
+  // Status tag: outlined only (stroke + text), never a tinted fill.
+  function getStatusTag(status: string): { label: string; color: string; border: string } {
     switch (status) {
-      case 'succeeded': return '#22C55E';
-      case 'pending': return '#EAB308';
-      case 'failed': return '#EF4444';
-      case 'refunded': return '#9CA3AF';
-      case 'cancelled': return '#6B7280';
-      default: return '#9CA3AF';
+      case 'succeeded': return { label: 'PAID', color: STEEL.good, border: 'rgba(52,211,153,0.45)' };
+      case 'pending': return { label: 'PENDING', color: STEEL.warn, border: STEEL.warn };
+      case 'failed': return { label: 'FAILED', color: STEEL.bad, border: STEEL.bad };
+      case 'refunded': return { label: 'REFUNDED', color: STEEL.sub, border: STEEL.hair };
+      case 'cancelled': return { label: 'CANCELLED', color: STEEL.mute, border: STEEL.hair };
+      default: return { label: status.toUpperCase(), color: STEEL.sub, border: STEEL.hair };
     }
   }
 
-  function getStatusIcon(status: string) {
+  // Row icon inside the steel circle: ice for paid, neutral otherwise.
+  function getStatusIcon(status: string): { name: string; color: string } {
     switch (status) {
-      case 'succeeded': return 'checkmark-circle';
-      case 'pending': return 'time';
-      case 'failed': return 'alert-circle';
-      case 'refunded': return 'return-down-back';
-      case 'cancelled': return 'close-circle';
-      default: return 'help-circle';
+      case 'succeeded': return { name: 'checkmark', color: ICE };
+      case 'pending': return { name: 'time-outline', color: STEEL.sub };
+      case 'failed': return { name: 'alert-circle-outline', color: STEEL.bad };
+      case 'refunded': return { name: 'return-down-back', color: STEEL.sub };
+      case 'cancelled': return { name: 'close', color: STEEL.sub };
+      default: return { name: 'help-circle-outline', color: STEEL.sub };
     }
   }
 
@@ -439,7 +445,7 @@ export default function BillingScreen({ navigation }: any) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#9BDDFF" />
+          <ActivityIndicator size="large" color={ICE} />
           <Text style={styles.loadingText}>Loading billing...</Text>
         </View>
       </SafeAreaView>
@@ -450,7 +456,7 @@ export default function BillingScreen({ navigation }: any) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <Ionicons name="card-outline" size={48} color="#6B7280" />
+          <Ionicons name="card-outline" size={48} color={STEEL.past} />
           <Text style={styles.loadingText}>No Account Found</Text>
           <Text style={styles.emptySubtext}>Unable to load billing information.</Text>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButtonEmpty}>
@@ -461,58 +467,10 @@ export default function BillingScreen({ navigation }: any) {
     );
   }
 
+  const multiAthlete = linkedAthletes.length > 1;
+
   return (
     <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackButton}>
-          <Ionicons name="chevron-back" size={24} color="#9CA3AF" />
-          <Text style={styles.headerBackText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Billing & Payments</Text>
-
-        {/* Athlete Selector for Parents */}
-        {linkedAthletes.length > 1 ? (
-          <TouchableOpacity
-            onPress={() => setShowAthleteSelector(!showAthleteSelector)}
-            style={styles.athleteSelector}
-          >
-            <Ionicons name="person" size={16} color="#9CA3AF" />
-            <Text style={styles.athleteSelectorText}>{selectedAthleteName}</Text>
-            <Ionicons
-              name={showAthleteSelector ? 'chevron-up' : 'chevron-down'}
-              size={16}
-              color="#9CA3AF"
-            />
-          </TouchableOpacity>
-        ) : (
-          <Text style={styles.headerSubtitle}>{selectedAthleteName}</Text>
-        )}
-      </View>
-
-      {/* Athlete Selector Dropdown */}
-      {showAthleteSelector && (
-        <View style={styles.athleteDropdown}>
-          {linkedAthletes.map((athlete) => (
-            <TouchableOpacity
-              key={athlete.athlete_id}
-              style={[
-                styles.athleteDropdownItem,
-                athlete.athlete_id === athleteId && styles.athleteDropdownItemSelected,
-              ]}
-              onPress={() => selectAthlete(athlete)}
-            >
-              <Text style={styles.athleteDropdownItemText}>
-                {athlete.first_name} {athlete.last_name}
-              </Text>
-              {athlete.athlete_id === athleteId && (
-                <Ionicons name="checkmark" size={18} color="#9BDDFF" />
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, tabPad]}
@@ -521,87 +479,126 @@ export default function BillingScreen({ navigation }: any) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A"
+            tintColor={ICE} colors={[ICE]} progressBackgroundColor="#1A1A1A"
           />
         }
       >
+        {/* Header — steel kit. Bleeds out of the scroll padding so its own
+            16px inset lines up with the body. */}
+        <View style={styles.headerBleed}>
+          <ScreenHeader
+            title="Billing"
+            subtitle={multiAthlete ? undefined : selectedAthleteName}
+            onBack={() => navigation.goBack()}
+          />
+        </View>
+
+        {/* Athlete Selector for Parents */}
+        {multiAthlete && (
+          <TouchableOpacity
+            onPress={() => setShowAthleteSelector(!showAthleteSelector)}
+            style={styles.athleteSelector}
+          >
+            <Text style={styles.athleteSelectorLabel}>ATHLETE</Text>
+            <Text style={styles.athleteSelectorText} numberOfLines={1}>{selectedAthleteName}</Text>
+            <Ionicons
+              name={showAthleteSelector ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color={STEEL.mute}
+              style={{ marginLeft: 'auto' }}
+            />
+          </TouchableOpacity>
+        )}
+
+        {/* Athlete Selector Dropdown */}
+        {showAthleteSelector && (
+          <View style={styles.athleteDropdown}>
+            {linkedAthletes.map((athlete, i) => (
+              <TouchableOpacity
+                key={athlete.athlete_id}
+                style={[
+                  styles.athleteDropdownItem,
+                  i > 0 && styles.athleteDropdownItemRule,
+                  athlete.athlete_id === athleteId && styles.athleteDropdownItemSelected,
+                ]}
+                onPress={() => selectAthlete(athlete)}
+              >
+                <Text
+                  style={[
+                    styles.athleteDropdownItemText,
+                    athlete.athlete_id === athleteId && styles.athleteDropdownItemTextSelected,
+                  ]}
+                >
+                  {athlete.first_name} {athlete.last_name}
+                </Text>
+                {athlete.athlete_id === athleteId && (
+                  <Ionicons name="checkmark" size={18} color={ICE} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {/* Payment Methods Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Ionicons name="card" size={20} color="#A855F7" />
-              <Text style={styles.sectionTitle}>Payment Methods</Text>
-            </View>
+        <Section first>
+          <View style={styles.eyebrowRow}>
+            <Text style={styles.eyebrow}>PAYMENT METHODS</Text>
             <TouchableOpacity
               style={styles.addButton}
               onPress={handleAddCard}
               disabled={addingCard}
             >
               {addingCard ? (
-                <ActivityIndicator size="small" color="#9BDDFF" />
+                <ActivityIndicator size="small" color={ICE} />
               ) : (
                 <>
-                  <Ionicons name="add" size={18} color="#9BDDFF" />
+                  <Ionicons name="add" size={14} color={ICE} />
                   <Text style={styles.addButtonText}>Add Card</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.sectionDescription}>
-            Manage your saved cards. Cards are stored securely with Stripe.
-          </Text>
-
           {loadingPaymentMethods ? (
             <View style={styles.loadingSection}>
-              <ActivityIndicator size="small" color="#9BDDFF" />
+              <ActivityIndicator size="small" color={ICE} />
             </View>
           ) : paymentMethods.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ionicons name="card-outline" size={40} color="#4B5563" />
               <Text style={styles.emptyStateText}>No saved payment methods</Text>
               <TouchableOpacity
                 style={styles.emptyStateButton}
                 onPress={handleAddCard}
                 disabled={addingCard}
               >
-                <Ionicons name="add" size={16} color="#9BDDFF" />
+                <Ionicons name="add" size={14} color={ICE} />
                 <Text style={styles.emptyStateButtonText}>Add a card</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.cardsList}>
-              {paymentMethods.map((pm) => (
+            <View>
+              {paymentMethods.map((pm, i) => (
                 <View
                   key={pm.id}
-                  style={[
-                    styles.paymentMethodCard,
-                    pm.is_default && styles.paymentMethodCardDefault,
-                  ]}
+                  style={[styles.listRow, i === 0 && styles.listRowFirst]}
                 >
-                  <View style={styles.paymentMethodInfo}>
-                    <Ionicons
-                      name="card"
-                      size={24}
-                      color={pm.brand.toLowerCase() === 'visa' ? '#1A1F71' : '#EB001B'}
-                    />
-                    <View style={styles.paymentMethodDetails}>
-                      <View style={styles.paymentMethodNameRow}>
-                        <Text style={styles.paymentMethodName}>
-                          {formatBrand(pm.brand)} •••• {pm.last4}
-                        </Text>
-                        {pm.is_default && (
-                          <View style={styles.defaultBadge}>
-                            <Text style={styles.defaultBadgeText}>Default</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text style={styles.paymentMethodExpiry}>
-                        Expires {pm.exp_month.toString().padStart(2, '0')}/{pm.exp_year}
-                      </Text>
-                    </View>
+                  <View style={styles.iconCircle}>
+                    <Ionicons name="card-outline" size={16} color={ICE} />
+                  </View>
+                  <View style={styles.listRowMid}>
+                    <Text style={styles.listRowTitle} numberOfLines={1}>
+                      {formatBrand(pm.brand)} •••• {pm.last4}
+                    </Text>
+                    <Text style={styles.listRowSub} numberOfLines={1}>
+                      Expires {pm.exp_month.toString().padStart(2, '0')}/{pm.exp_year}
+                    </Text>
                   </View>
 
+                  {pm.is_default && (
+                    <View style={styles.tag}>
+                      <Text style={styles.tagText}>DEFAULT</Text>
+                    </View>
+                  )}
                   <View style={styles.paymentMethodActions}>
                     {!pm.is_default && (
                       <TouchableOpacity
@@ -610,9 +607,9 @@ export default function BillingScreen({ navigation }: any) {
                         disabled={settingDefaultCardId === pm.id}
                       >
                         {settingDefaultCardId === pm.id ? (
-                          <ActivityIndicator size="small" color="#9CA3AF" />
+                          <ActivityIndicator size="small" color={STEEL.sub} />
                         ) : (
-                          <Ionicons name="star-outline" size={20} color="#9CA3AF" />
+                          <Ionicons name="star-outline" size={18} color={STEEL.sub} />
                         )}
                       </TouchableOpacity>
                     )}
@@ -622,9 +619,9 @@ export default function BillingScreen({ navigation }: any) {
                       disabled={deletingCardId === pm.id}
                     >
                       {deletingCardId === pm.id ? (
-                        <ActivityIndicator size="small" color="#EF4444" />
+                        <ActivityIndicator size="small" color={STEEL.bad} />
                       ) : (
-                        <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                        <Ionicons name="trash-outline" size={18} color={STEEL.bad} />
                       )}
                     </TouchableOpacity>
                   </View>
@@ -632,60 +629,53 @@ export default function BillingScreen({ navigation }: any) {
               ))}
             </View>
           )}
-        </View>
+
+          <Text style={styles.sectionNote}>
+            Manage your saved cards. Cards are stored securely with Stripe.
+          </Text>
+        </Section>
 
         {/* Transaction History Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Ionicons name="receipt" size={20} color="#3B82F6" />
-              <Text style={styles.sectionTitle}>Transaction History</Text>
-            </View>
-          </View>
-
+        <Section
+          title="TRANSACTION HISTORY"
+          right={!loadingPayments && payments.length > 0 ? `${payments.length}` : undefined}
+        >
           {loadingPayments ? (
             <View style={styles.loadingSection}>
-              <ActivityIndicator size="small" color="#9BDDFF" />
+              <ActivityIndicator size="small" color={ICE} />
             </View>
           ) : payments.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ionicons name="receipt-outline" size={40} color="#4B5563" />
               <Text style={styles.emptyStateText}>No transactions yet</Text>
             </View>
           ) : (
-            <View style={styles.transactionsList}>
-              {payments.map((payment) => (
-                <View key={payment.id} style={styles.transactionCard}>
-                  <View style={styles.transactionIconContainer}>
-                    <Ionicons
-                      name={getStatusIcon(payment.status) as any}
-                      size={20}
-                      color={getStatusColor(payment.status)}
-                    />
-                  </View>
-                  <View style={styles.transactionInfo}>
-                    <Text style={styles.transactionAmount}>
-                      {formatAmount(payment.amount_cents, payment.currency)}
-                    </Text>
-                    <Text style={styles.transactionMeta}>
-                      {getPaymentMethodLabel(payment.payment_method)} • {formatDate(payment.created_at)}
-                    </Text>
-                    {payment.notes && (
-                      <Text style={styles.transactionNotes} numberOfLines={1}>
-                        {payment.notes}
+            <View>
+              {payments.map((payment, i) => {
+                const tag = getStatusTag(payment.status);
+                const icon = getStatusIcon(payment.status);
+                return (
+                  <View key={payment.id} style={[styles.listRow, i === 0 && styles.listRowFirst]}>
+                    <View style={styles.iconCircle}>
+                      <Ionicons name={icon.name as any} size={16} color={icon.color} />
+                    </View>
+                    <View style={styles.listRowMid}>
+                      <Text style={styles.transactionAmount}>
+                        {formatAmount(payment.amount_cents, payment.currency)}
                       </Text>
-                    )}
+                      <Text style={styles.listRowSub} numberOfLines={1}>
+                        {getPaymentMethodLabel(payment.payment_method)} · {formatDate(payment.created_at)}
+                        {payment.notes ? ` · ${payment.notes}` : ''}
+                      </Text>
+                    </View>
+                    <View style={[styles.statusTag, { borderColor: tag.border }]}>
+                      <Text style={[styles.statusTagText, { color: tag.color }]}>{tag.label}</Text>
+                    </View>
                   </View>
-                  <View style={[styles.statusBadge, { backgroundColor: softFill(getStatusColor(payment.status), '20') }]}>
-                    <Text style={[styles.statusBadgeText, { color: getStatusColor(payment.status) }]}>
-                      {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
-        </View>
+        </Section>
 
         <View style={{ height: 100 }} />
       </ScrollView>
@@ -716,16 +706,16 @@ export default function BillingScreen({ navigation }: any) {
                 }}
                 style={styles.addCardModalCloseButton}
               >
-                <Ionicons name="close" size={28} color="#FFFFFF" />
+                <Ionicons name="close" size={20} color={STEEL.sub} />
               </TouchableOpacity>
               <Text style={styles.addCardModalTitle}>Add Card</Text>
-              <View style={{ width: 44 }} />
+              <View style={{ width: 38 }} />
             </View>
 
             {/* Content */}
             <View style={styles.addCardModalContent}>
               <View style={styles.cardIconContainer}>
-                <Ionicons name="card" size={48} color="#9BDDFF" />
+                <Ionicons name="card-outline" size={30} color={ICE} />
               </View>
 
               <Text style={styles.addCardModalHeading}>Payment Details</Text>
@@ -733,6 +723,7 @@ export default function BillingScreen({ navigation }: any) {
                 Your card will be saved securely with Stripe for future purchases.
               </Text>
 
+              <Text style={styles.fieldLabel}>CARD</Text>
               <View style={styles.cardFieldContainer}>
                 <CardField
                   postalCodeEnabled={true}
@@ -740,9 +731,9 @@ export default function BillingScreen({ navigation }: any) {
                     number: '4242 4242 4242 4242',
                   }}
                   cardStyle={{
-                    backgroundColor: '#111111',
+                    backgroundColor: STEEL.card,
                     textColor: '#FFFFFF',
-                    placeholderColor: '#6B7280',
+                    placeholderColor: STEEL.past,
                     borderWidth: 0,
                     borderRadius: 0,
                     fontSize: 16,
@@ -755,7 +746,7 @@ export default function BillingScreen({ navigation }: any) {
               </View>
 
               <View style={styles.secureNotice}>
-                <Ionicons name="lock-closed" size={14} color="#6B7280" />
+                <Ionicons name="lock-closed-outline" size={13} color={STEEL.mute} />
                 <Text style={styles.secureNoticeText}>
                   Secured by Stripe. We never store your card details.
                 </Text>
@@ -789,7 +780,7 @@ export default function BillingScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: STEEL.bg,
   },
   loadingContainer: {
     flex: 1,
@@ -797,12 +788,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: '#9CA3AF',
+    color: STEEL.sub,
     fontSize: 14,
     marginTop: 16,
   },
   emptySubtext: {
-    color: '#6B7280',
+    color: STEEL.mute,
     fontSize: 13,
     marginTop: 4,
   },
@@ -810,269 +801,221 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: STEEL.hair,
   },
   backButtonEmptyText: {
-    color: '#FFFFFF',
+    color: STEEL.text,
     fontSize: 14,
+    fontWeight: '700',
   },
-  header: {
+  headerBleed: { marginHorizontal: -16 },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
   },
-  headerBackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 12,
-  },
-  headerBackText: {
-    color: '#9CA3AF',
-    fontSize: 14,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    marginTop: 4,
-  },
+
+  // Parent athlete selector
   athleteSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 8,
+    gap: 8,
+    height: 46,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
+    borderRadius: 12,
+  },
+  athleteSelectorLabel: {
+    color: STEEL.mute,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
   athleteSelectorText: {
-    color: '#E5E7EB',
+    color: STEEL.text,
     fontSize: 14,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   athleteDropdown: {
-    marginHorizontal: 16,
     marginTop: 8,
-    backgroundColor: '#1F2937',
+    backgroundColor: STEEL.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.rule,
     overflow: 'hidden',
   },
   athleteDropdownItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  athleteDropdownItemRule: {
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
   },
   athleteDropdownItemSelected: {
-    backgroundColor: 'rgba(155,221,255,0.1)',
+    backgroundColor: CHIP_ON,
   },
   athleteDropdownItemText: {
-    color: '#FFFFFF',
+    color: STEEL.text,
     fontSize: 14,
+    fontWeight: '600',
   },
-  scrollView: {
-    flex: 1,
+  athleteDropdownItemTextSelected: {
+    fontWeight: '800',
   },
-  scrollContent: {
-    padding: 16,
-    gap: 20,
-  },
-  section: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    padding: 16,
-  },
-  sectionHeader: {
+
+  // Section chrome
+  eyebrowRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 14,
   },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 18,
+  eyebrow: { color: '#e5e7eb', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  sectionNote: {
+    fontSize: 11,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: STEEL.mute,
+    marginTop: 10,
   },
-  sectionDescription: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    marginBottom: 16,
-  },
+  // + Add Card — outlined ice pill
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingHorizontal: 12,
-    backgroundColor: 'rgba(155,221,255,0.1)',
-    borderRadius: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(155,221,255,0.45)',
+    minWidth: 96,
+    justifyContent: 'center',
   },
   addButtonText: {
-    color: '#9BDDFF',
-    fontSize: 13,
-    fontWeight: '500',
+    color: ICE,
+    fontSize: 12,
+    fontWeight: '800',
   },
   loadingSection: {
     paddingVertical: 20,
     alignItems: 'center',
   },
   emptyState: {
-    paddingVertical: 24,
+    paddingVertical: 22,
+    paddingHorizontal: 12,
     alignItems: 'center',
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
     borderRadius: 12,
   },
   emptyStateText: {
-    color: '#6B7280',
-    fontSize: 14,
-    marginTop: 8,
+    color: STEEL.mute,
+    fontSize: 13,
   },
   emptyStateButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    marginTop: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
   emptyStateButtonText: {
-    color: '#9BDDFF',
-    fontSize: 14,
-  },
-  cardsList: {
-    gap: 12,
-  },
-  paymentMethodCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 14,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  paymentMethodCardDefault: {
-    borderColor: 'rgba(155,221,255,0.3)',
-  },
-  paymentMethodInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  paymentMethodDetails: {
-    flex: 1,
-  },
-  paymentMethodNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  paymentMethodName: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#FFFFFF',
-  },
-  defaultBadge: {
-    backgroundColor: 'rgba(155,221,255,0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  defaultBadgeText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#9BDDFF',
-  },
-  paymentMethodExpiry: {
+    color: ICE,
     fontSize: 13,
-    color: '#9CA3AF',
+    fontWeight: '700',
+  },
+
+  // Hairline list rows
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
+  },
+  listRowFirst: {
+    borderTopWidth: 0,
+    paddingTop: 0,
+  },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listRowMid: {
+    flex: 1,
+    minWidth: 0,
+  },
+  listRowTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: STEEL.text,
+  },
+  listRowSub: {
+    fontSize: 12,
+    color: STEEL.mute,
     marginTop: 2,
+  },
+  tag: {
+    borderWidth: 1,
+    borderColor: STEEL.hair,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  tagText: {
+    color: STEEL.sub,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   paymentMethodActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
   },
   actionButton: {
-    padding: 8,
-  },
-  transactionsList: {
-    gap: 8,
-  },
-  transactionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  transactionIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  transactionInfo: {
-    flex: 1,
+    padding: 6,
   },
   transactionAmount: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    color: STEEL.text,
+    fontVariant: ['tabular-nums'],
   },
-  transactionMeta: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 2,
+  statusTag: {
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  transactionNotes: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 4,
+  statusTagText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  statusBadgeText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  // Add Card Modal Styles
+
+  // Add Card Modal
   addCardModalContainer: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: STEEL.bg,
   },
   addCardModalHeader: {
     flexDirection: 'row',
@@ -1081,88 +1024,103 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: STEEL.rule,
   },
   addCardModalCloseButton: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
     justifyContent: 'center',
     alignItems: 'center',
   },
   addCardModalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    color: STEEL.text,
   },
   addCardModalContent: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 40,
+    paddingHorizontal: 20,
+    paddingTop: 36,
   },
   cardIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(155, 221, 255, 0.1)',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   addCardModalHeading: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: STEEL.text,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   addCardModalDescription: {
-    fontSize: 15,
-    color: '#9CA3AF',
+    fontSize: 13.5,
+    color: STEEL.sub,
     textAlign: 'center',
-    marginBottom: 32,
-    lineHeight: 22,
+    marginBottom: 28,
+    lineHeight: 20,
+  },
+  fieldLabel: {
+    color: STEEL.mute,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    marginBottom: 6,
   },
   cardFieldContainer: {
-    backgroundColor: '#111111',
-    borderRadius: 16,
+    backgroundColor: STEEL.card,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: STEEL.rule,
     overflow: 'hidden',
   },
   cardField: {
     width: '100%',
-    height: 56,
+    height: 52,
   },
   secureNotice: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 16,
+    marginTop: 14,
   },
   secureNoticeText: {
-    fontSize: 13,
-    color: '#6B7280',
+    fontSize: 12,
+    color: STEEL.mute,
   },
   addCardModalFooter: {
-    paddingHorizontal: 24,
-    paddingVertical: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: STEEL.rule,
   },
   saveCardButton: {
-    paddingVertical: 16,
-    backgroundColor: '#9BDDFF',
-    borderRadius: 12,
+    height: 50,
+    backgroundColor: ICE,
+    borderRadius: 25,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveCardButtonDisabled: {
     opacity: 0.5,
   },
   saveCardButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#000000',
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#000',
   },
 });

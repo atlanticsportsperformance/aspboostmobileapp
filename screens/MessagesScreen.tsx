@@ -21,7 +21,7 @@ import {
   type AppStateStatus,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
@@ -56,6 +56,12 @@ import { setCurrentOpenConversationId } from '../lib/pushNotifications';
 import { useAuth } from '../contexts/AuthContext';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL } from '../components/hitting/steel';
+
+// Steel accents for this screen. The approved mockup's ice is #9BDDFF.
+const ICE = '#9BDDFF';
+const CHIP_ON = '#1b2430';
+const CHIP_ON_BORDER = '#2a3442';
 
 // expo-image-manipulator loaded lazily: an app binary built before the module
 // existed must fall back to the original image, not crash the screen.
@@ -1746,10 +1752,12 @@ export default function MessagesScreen({ navigation, route }: any) {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-              <Text style={styles.backButtonText}>‹ Back</Text>
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>Messages</Text>
+            <View>
+              <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={10}>
+                <Text style={styles.backButtonText}>‹ Back</Text>
+              </TouchableOpacity>
+              <Text style={styles.headerTitle}>Messages</Text>
+            </View>
             <TouchableOpacity
               onPress={() => {
                 setShowNewConversationDialog(true);
@@ -1757,22 +1765,17 @@ export default function MessagesScreen({ navigation, route }: any) {
               }}
               style={styles.newButton}
             >
-              <LinearGradient
-                colors={['#9BDDFF', '#7BC5F0']}
-                style={styles.newButtonGradient}
-              >
-                <Text style={styles.newButtonText}>+ New</Text>
-              </LinearGradient>
+              <Text style={styles.newButtonText}>+ New</Text>
             </TouchableOpacity>
           </View>
 
           {/* Search */}
           <View style={styles.searchContainer}>
-            <Text style={styles.searchIcon}>🔍</Text>
+            <Text style={styles.searchIcon}>⌕</Text>
             <TextInput
               style={styles.searchInput}
               placeholder="Search conversations..."
-              placeholderTextColor="rgba(255,255,255,0.4)"
+              placeholderTextColor={STEEL.mute}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -1800,16 +1803,18 @@ export default function MessagesScreen({ navigation, route }: any) {
                 tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A"
               />
             }
-            renderItem={({ item: conversation }) => {
+            renderItem={({ item: conversation, index }) => {
               const otherParticipant = conversation.participants.find(
                 p => p.user_id !== currentUser?.id
               );
               const isNotifications = isNotificationsConversation(conversation);
+              const hasUnread = conversation.unread_count > 0;
 
               return (
                 <TouchableOpacity
                   style={[
                     styles.conversationItem,
+                    index === 0 && styles.conversationItemFirst,
                     selectedConversation?.id === conversation.id && styles.conversationItemSelected,
                   ]}
                   onPress={() => selectConversation(conversation)}
@@ -1817,58 +1822,59 @@ export default function MessagesScreen({ navigation, route }: any) {
                 >
                   {/* Avatar */}
                   {isNotifications ? (
-                    <LinearGradient
-                      colors={['#A855F7', '#6366F1']}
-                      style={styles.avatar}
-                    >
-                      <Text style={styles.avatarEmoji}>🤖</Text>
-                    </LinearGradient>
+                    <View style={styles.avatar}>
+                      <MaterialCommunityIcons name="robot-outline" size={19} color={STEEL.sub} />
+                    </View>
                   ) : (
-                    <LinearGradient
-                      colors={['#9BDDFF', '#7BC5F0']}
-                      style={styles.avatar}
-                    >
+                    <View style={styles.avatar}>
                       <Text style={styles.avatarText}>
                         {otherParticipant?.profiles ? getInitials(otherParticipant.profiles) : '?'}
                       </Text>
-                    </LinearGradient>
+                    </View>
                   )}
 
                   {/* Content */}
                   <View style={styles.conversationContent}>
                     <View style={styles.conversationHeader}>
-                      <Text style={[
-                        styles.conversationName,
-                        isNotifications && styles.conversationNamePurple
-                      ]} numberOfLines={1}>
+                      <Text style={styles.conversationName} numberOfLines={1}>
                         {getConversationTitle(conversation)}
                       </Text>
-                      {conversation.last_message && (
-                        <Text style={styles.conversationTime}>
-                          {formatTime(conversation.last_message.created_at)}
-                        </Text>
+                      {isNotifications && (
+                        <View style={styles.tag}>
+                          <Text style={styles.tagText}>SYSTEM</Text>
+                        </View>
                       )}
                     </View>
 
                     {conversation.last_message && (
-                      <Text style={styles.conversationPreview} numberOfLines={1}>
+                      <Text
+                        style={[styles.conversationPreview, hasUnread && styles.conversationPreviewUnread]}
+                        numberOfLines={1}
+                      >
                         {conversation.last_message.sender_id === currentUser?.id && 'You: '}
                         {conversation.last_message.content}
                       </Text>
                     )}
                   </View>
 
-                  {/* Unread Badge */}
-                  {conversation.unread_count > 0 && (
-                    <View style={[
-                      styles.unreadBadge,
-                      isNotifications && styles.unreadBadgePurple
-                    ]}>
-                      <Text style={styles.unreadBadgeText}>
-                        {conversation.unread_count}
+                  {/* Time + unread dot */}
+                  <View style={styles.conversationMeta}>
+                    {conversation.last_message && (
+                      <Text style={styles.conversationTime}>
+                        {formatTime(conversation.last_message.created_at)}
                       </Text>
-                    </View>
-                  )}
+                    )}
+                    {hasUnread && (
+                      <View
+                        style={styles.unreadDot}
+                        accessibilityLabel={`${conversation.unread_count} unread`}
+                      >
+                        <Text style={styles.unreadDotText}>
+                          {conversation.unread_count > 99 ? '99+' : conversation.unread_count}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 </TouchableOpacity>
               );
             }}
@@ -1889,11 +1895,11 @@ export default function MessagesScreen({ navigation, route }: any) {
 
               {/* User Search */}
               <View style={styles.modalSearchContainer}>
-                <Text style={styles.searchIcon}>🔍</Text>
+                <Text style={styles.searchIcon}>⌕</Text>
                 <TextInput
                   style={styles.modalSearchInput}
                   placeholder="Search by name or email..."
-                  placeholderTextColor="rgba(255,255,255,0.4)"
+                  placeholderTextColor={STEEL.mute}
                   value={userSearchQuery}
                   onChangeText={setUserSearchQuery}
                 />
@@ -1919,7 +1925,6 @@ export default function MessagesScreen({ navigation, route }: any) {
                       return null;
                     };
                     const roleLabel = getRoleLabel(user.app_role);
-                    const isAdmin = user.app_role === 'admin' || user.app_role === 'super_admin';
 
                     return (
                       <TouchableOpacity
@@ -1930,12 +1935,9 @@ export default function MessagesScreen({ navigation, route }: any) {
                         ]}
                         onPress={() => setSelectedUserId(user.id)}
                       >
-                        <LinearGradient
-                          colors={isAdmin ? ['#A855F7', '#9333EA'] : ['#9BDDFF', '#7BC5F0']}
-                          style={styles.userAvatar}
-                        >
+                        <View style={styles.userAvatar}>
                           <Text style={styles.userAvatarText}>{getInitials(user)}</Text>
-                        </LinearGradient>
+                        </View>
                         <View style={styles.userInfo}>
                           <View style={styles.userNameRow}>
                             <Text style={styles.userName}>
@@ -1944,16 +1946,8 @@ export default function MessagesScreen({ navigation, route }: any) {
                                 : user.email}
                             </Text>
                             {roleLabel && (
-                              <View style={[
-                                styles.roleBadge,
-                                isAdmin ? styles.roleBadgeAdmin : styles.roleBadgeCoach
-                              ]}>
-                                <Text style={[
-                                  styles.roleBadgeText,
-                                  isAdmin ? styles.roleBadgeTextAdmin : styles.roleBadgeTextCoach
-                                ]}>
-                                  {roleLabel}
-                                </Text>
+                              <View style={styles.tag}>
+                                <Text style={styles.tagText}>{roleLabel.toUpperCase()}</Text>
                               </View>
                             )}
                           </View>
@@ -1992,14 +1986,11 @@ export default function MessagesScreen({ navigation, route }: any) {
                   onPress={createNewConversation}
                   disabled={!selectedUserId || creatingConversation}
                 >
-                  <LinearGradient
-                    colors={['#9BDDFF', '#7BC5F0']}
-                    style={styles.modalStartButtonGradient}
-                  >
+                  <View style={styles.modalStartButtonGradient}>
                     <Text style={styles.modalStartButtonText}>
                       {creatingConversation ? 'Starting...' : 'Start Conversation'}
                     </Text>
-                  </LinearGradient>
+                  </View>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2023,10 +2014,7 @@ export default function MessagesScreen({ navigation, route }: any) {
         keyboardVerticalOffset={0}
       >
         {/* Chat Header */}
-        <View style={[
-          styles.chatHeader,
-          isNotificationsChat && styles.chatHeaderPurple
-        ]}>
+        <View style={styles.chatHeader}>
           <TouchableOpacity
             onPress={() => {
               setSelectedConversation(null);
@@ -2034,28 +2022,28 @@ export default function MessagesScreen({ navigation, route }: any) {
             }}
             style={styles.chatBackButton}
           >
-            <Text style={[
-              styles.chatBackButtonText,
-              isNotificationsChat && styles.chatBackButtonTextPurple
-            ]}>‹</Text>
+            <Text style={styles.chatBackButtonText}>‹</Text>
           </TouchableOpacity>
 
           <View style={styles.chatHeaderInfo}>
-            {isNotificationsChat && (
-              <View style={styles.chatHeaderAvatarContainer}>
-                <LinearGradient
-                  colors={['#A855F7', '#6366F1']}
-                  style={styles.chatHeaderAvatar}
-                >
-                  <Text style={styles.chatHeaderAvatarEmoji}>🤖</Text>
-                </LinearGradient>
+            <View style={styles.chatHeaderAvatarContainer}>
+              <View style={styles.chatHeaderAvatar}>
+                {isNotificationsChat ? (
+                  <MaterialCommunityIcons name="robot-outline" size={17} color={STEEL.sub} />
+                ) : (
+                  <Text style={styles.chatHeaderAvatarText}>
+                    {(() => {
+                      const other = selectedConversation.participants.find(
+                        p => p.user_id !== currentUser?.id
+                      );
+                      return other?.profiles ? getInitials(other.profiles) : '?';
+                    })()}
+                  </Text>
+                )}
               </View>
-            )}
-            <View>
-              <Text style={[
-                styles.chatHeaderTitle,
-                isNotificationsChat && styles.chatHeaderTitlePurple
-              ]} numberOfLines={1}>
+            </View>
+            <View style={styles.chatHeaderText}>
+              <Text style={styles.chatHeaderTitle} numberOfLines={1}>
                 {getConversationTitle(selectedConversation)}
               </Text>
               <Text style={styles.chatHeaderSubtitle}>
@@ -2135,15 +2123,8 @@ export default function MessagesScreen({ navigation, route }: any) {
             if (isSystemMessage) {
               return (
                 <View key={message.id} style={styles.messageRow}>
-                  <LinearGradient
-                    colors={['#A855F7', '#6366F1']}
-                    style={styles.messageAvatar}
-                  >
-                    <Text style={styles.systemMessageAvatarEmoji}>🤖</Text>
-                  </LinearGradient>
-
                   <View style={styles.systemMessageBubble}>
-                    <Text style={styles.systemMessageSender}>Automation</Text>
+                    <Text style={styles.systemMessageSender}>AUTOMATION</Text>
                     <Text style={styles.systemMessageText}>{message.content}</Text>
                     <Text style={styles.systemMessageTime}>
                       {formatMessageTime(message.created_at)}
@@ -2163,22 +2144,16 @@ export default function MessagesScreen({ navigation, route }: any) {
                 activeOpacity={0.8}
               >
                 {!isOwn && (
-                  <LinearGradient
-                    colors={['#9BDDFF', '#7BC5F0']}
-                    style={styles.messageAvatar}
-                  >
+                  <View style={styles.messageAvatar}>
                     <Text style={styles.messageAvatarText}>
                       {message.sender ? getInitials(message.sender) : '?'}
                     </Text>
-                  </LinearGradient>
+                  </View>
                 )}
 
                 <View style={[styles.messageBubble, isOwn ? styles.messageBubbleOwn : styles.messageBubbleOther]}>
                   {isOwn ? (
-                    <LinearGradient
-                      colors={['#9BDDFF', '#7BC5F0']}
-                      style={styles.messageBubbleGradient}
-                    >
+                    <View style={styles.messageBubbleGradient}>
                       {/* Attachments for own messages */}
                       {message.attachments && message.attachments.length > 0 && (
                         <View style={styles.attachmentsContainer}>
@@ -2285,7 +2260,7 @@ export default function MessagesScreen({ navigation, route }: any) {
                           {message.status === 'sending' ? 'Sending…' : formatMessageTime(message.created_at)}
                         </Text>
                       )}
-                    </LinearGradient>
+                    </View>
                   ) : (
                     <>
                       {/* Attachments for other messages */}
@@ -2476,7 +2451,7 @@ export default function MessagesScreen({ navigation, route }: any) {
             <TextInput
               style={styles.messageInput}
               placeholder="Type a message..."
-              placeholderTextColor="rgba(255,255,255,0.4)"
+              placeholderTextColor={STEEL.mute}
               value={newMessage}
               onChangeText={setNewMessage}
               multiline
@@ -2490,16 +2465,13 @@ export default function MessagesScreen({ navigation, route }: any) {
               onPress={sendMessage}
               disabled={(!newMessage.trim() && attachments.length === 0) || sending}
             >
-              <LinearGradient
-                colors={['#9BDDFF', '#7BC5F0']}
-                style={styles.sendButtonGradient}
-              >
+              <View style={styles.sendButtonGradient}>
                 {sending || uploading ? (
                   <ActivityIndicator size="small" color="#000" />
                 ) : (
-                  <Text style={styles.sendButtonText}>➤</Text>
+                  <Text style={styles.sendButtonText}>↑</Text>
                 )}
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </View>
         )}
@@ -2590,7 +2562,7 @@ export default function MessagesScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: STEEL.bg,
   },
   loadingContainer: {
     flex: 1,
@@ -2600,58 +2572,68 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 14,
-    color: 'rgba(255,255,255,0.5)',
+    color: STEEL.mute,
   },
   header: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginBottom: 16,
   },
   backButton: {
-    padding: 4,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
   },
   backButtonText: {
     fontSize: 16,
-    color: '#9BDDFF',
+    fontWeight: '600',
+    color: STEEL.sub,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.6,
     color: '#FFFFFF',
   },
   newButton: {
-    borderRadius: 8,
-    overflow: 'hidden',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(155,221,255,0.45)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginBottom: 6,
   },
   newButtonGradient: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 7,
   },
   newButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000000',
+    fontSize: 12,
+    fontWeight: '800',
+    color: ICE,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 8,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
+    borderRadius: 12,
     paddingHorizontal: 12,
+    marginTop: 12,
   },
   searchIcon: {
-    fontSize: 14,
+    fontSize: 16,
+    color: STEEL.mute,
     marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    height: 40,
+    height: 42,
     color: '#FFFFFF',
     fontSize: 14,
   },
@@ -2662,45 +2644,49 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   emptyIcon: {
-    fontSize: 48,
+    fontSize: 40,
     marginBottom: 16,
-    opacity: 0.5,
+    opacity: 0.4,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.6)',
+    fontWeight: '700',
+    color: STEEL.sub,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.4)',
+    color: STEEL.mute,
   },
   conversationsList: {
-    padding: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
   },
   conversationItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 4,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
   },
   conversationItemSelected: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: CHIP_ON,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   avatarText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#000000',
+    fontSize: 14,
+    fontWeight: '800',
+    color: ICE,
   },
   conversationContent: {
     flex: 1,
@@ -2708,47 +2694,23 @@ const styles = StyleSheet.create({
   },
   conversationHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 4,
+    alignItems: 'center',
+    marginBottom: 2,
   },
   conversationName: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14.5,
+    fontWeight: '700',
     color: '#FFFFFF',
-    flex: 1,
-    marginRight: 8,
-  },
-  conversationNamePurple: {
-    color: '#A855F7',
-  },
-  avatarEmoji: {
-    fontSize: 20,
+    flexShrink: 1,
   },
   conversationTime: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.4)',
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: STEEL.mute,
   },
   conversationPreview: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.5)',
-  },
-  unreadBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#9BDDFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  unreadBadgePurple: {
-    backgroundColor: '#A855F7',
-  },
-  unreadBadgeText: {
     fontSize: 12,
-    fontWeight: 'bold',
-    color: '#000000',
+    color: STEEL.mute,
   },
   // Chat View Styles
   keyboardAvoid: {
@@ -2757,32 +2719,27 @@ const styles = StyleSheet.create({
   chatHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  chatHeaderPurple: {
-    backgroundColor: 'rgba(168, 85, 247, 0.1)',
-    borderBottomColor: 'rgba(168, 85, 247, 0.2)',
+    borderBottomColor: STEEL.rule,
+    backgroundColor: STEEL.bg,
   },
   chatBackButton: {
-    width: 40,
+    width: 28,
     height: 40,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   chatBackButtonText: {
     fontSize: 28,
-    color: '#9BDDFF',
-    fontWeight: '300',
-  },
-  chatBackButtonTextPurple: {
-    color: '#A855F7',
+    color: STEEL.sub,
+    fontWeight: '400',
   },
   chatHeaderInfo: {
     flex: 1,
-    marginLeft: 8,
+    marginLeft: 2,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -2793,23 +2750,20 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  chatHeaderAvatarEmoji: {
-    fontSize: 18,
-  },
   chatHeaderTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#FFFFFF',
-  },
-  chatHeaderTitlePurple: {
-    color: '#A855F7',
   },
   chatHeaderSubtitle: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    color: STEEL.mute,
   },
   chatDeleteButton: {
     width: 40,
@@ -2824,7 +2778,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   messagesContent: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 8,
   },
   messageFailedText: {
@@ -2839,83 +2794,92 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 12,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
     minHeight: 32,
     justifyContent: 'center',
   },
   loadEarlierText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: STEEL.sub,
     fontSize: 13,
     fontWeight: '600',
   },
   messageRow: {
     flexDirection: 'row',
-    marginBottom: 12,
+    marginBottom: 10,
     alignItems: 'flex-end',
   },
   messageRowOwn: {
     justifyContent: 'flex-end',
   },
   messageAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
   },
   messageAvatarText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#000000',
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: ICE,
   },
   // System message styles
-  systemMessageAvatarEmoji: {
-    fontSize: 16,
-  },
   systemMessageBubble: {
-    maxWidth: '75%',
-    borderRadius: 16,
-    borderBottomLeftRadius: 4,
-    padding: 12,
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
+    flex: 1,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.3)',
+    borderColor: STEEL.hair,
   },
   systemMessageSender: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#A855F7',
-    marginBottom: 4,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    color: STEEL.mute,
+    marginBottom: 5,
   },
   systemMessageText: {
-    fontSize: 15,
+    fontSize: 14,
     color: '#FFFFFF',
-    lineHeight: 22,
+    lineHeight: 20,
   },
   systemMessageTime: {
     fontSize: 11,
-    color: 'rgba(168, 85, 247, 0.7)',
+    fontWeight: '600',
+    color: STEEL.mute,
     marginTop: 6,
   },
   messageBubble: {
-    maxWidth: '75%',
-    borderRadius: 16,
+    maxWidth: '78%',
+    borderRadius: 18,
     overflow: 'hidden',
   },
   messageBubbleOwn: {
-    borderBottomRightRadius: 4,
+    backgroundColor: ICE,
+    borderBottomRightRadius: 6,
   },
   messageBubbleOther: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderBottomLeftRadius: 4,
-    padding: 12,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
+    borderBottomLeftRadius: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 13,
   },
   messageBubbleGradient: {
-    padding: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 13,
   },
   messageText: {
-    fontSize: 15,
+    fontSize: 14.5,
     color: '#FFFFFF',
     lineHeight: 20,
   },
@@ -2923,63 +2887,72 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
   messageTime: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.5)',
-    marginTop: 4,
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: STEEL.mute,
+    marginTop: 3,
   },
   messageTimeOwn: {
-    color: 'rgba(0,0,0,0.5)',
+    color: 'rgba(0,0,0,0.55)',
   },
   inputContainer: {
     flexDirection: 'row',
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderTopColor: STEEL.rule,
+    backgroundColor: STEEL.bg,
     alignItems: 'flex-end',
   },
   notificationsInputContainer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(168, 85, 247, 0.2)',
-    backgroundColor: 'rgba(168, 85, 247, 0.1)',
+    borderTopColor: STEEL.rule,
+    backgroundColor: STEEL.bg,
     alignItems: 'center',
   },
   notificationsInputText: {
-    fontSize: 13,
-    color: 'rgba(168, 85, 247, 0.8)',
+    fontSize: 11,
+    fontWeight: '600',
+    color: STEEL.mute,
     textAlign: 'center',
-    fontStyle: 'italic',
   },
   messageInput: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 42,
     maxHeight: 120,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
+    borderRadius: 21,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 11,
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     marginRight: 8,
   },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     overflow: 'hidden',
   },
   sendButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   sendButtonGradient: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: ICE,
     justifyContent: 'center',
     alignItems: 'center',
   },
   sendButtonText: {
-    fontSize: 20,
+    fontSize: 18,
+    fontWeight: '900',
     color: '#000000',
   },
   // Modal Styles
@@ -2990,33 +2963,38 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   modalContent: {
-    backgroundColor: '#1A1A1A',
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.hair,
     borderRadius: 16,
     padding: 20,
     maxHeight: '80%',
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.4,
     color: '#FFFFFF',
     marginBottom: 4,
   },
   modalSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.5)',
+    fontSize: 13,
+    color: STEEL.sub,
     marginBottom: 16,
   },
   modalSearchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 8,
+    backgroundColor: STEEL.bg,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    marginBottom: 16,
+    marginBottom: 10,
   },
   modalSearchInput: {
     flex: 1,
-    height: 40,
+    height: 42,
     color: '#FFFFFF',
     fontSize: 14,
   },
@@ -3031,30 +3009,37 @@ const styles = StyleSheet.create({
   userListEmpty: {
     textAlign: 'center',
     padding: 32,
-    color: 'rgba(255,255,255,0.4)',
+    color: STEEL.mute,
   },
   userItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 4,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    marginBottom: 2,
   },
   userItemSelected: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: CHIP_ON,
+    borderColor: CHIP_ON_BORDER,
   },
   userAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   userAvatarText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000000',
+    fontSize: 12,
+    fontWeight: '800',
+    color: ICE,
   },
   userInfo: {
     flex: 1,
@@ -3065,40 +3050,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   userName: {
-    fontSize: 15,
-    fontWeight: '500',
+    fontSize: 14.5,
+    fontWeight: '700',
     color: '#FFFFFF',
-  },
-  roleBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  roleBadgeAdmin: {
-    backgroundColor: 'rgba(168, 85, 247, 0.2)',
-  },
-  roleBadgeCoach: {
-    backgroundColor: 'rgba(155, 221, 255, 0.2)',
-  },
-  roleBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  roleBadgeTextAdmin: {
-    color: '#A855F7',
-  },
-  roleBadgeTextCoach: {
-    color: '#9BDDFF',
+    flexShrink: 1,
   },
   userEmail: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.5)',
+    fontSize: 12,
+    color: STEEL.mute,
+    marginTop: 2,
   },
   selectedIndicator: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#9BDDFF',
+    backgroundColor: ICE,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -3114,47 +3080,52 @@ const styles = StyleSheet.create({
   },
   modalCancelButton: {
     flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   modalCancelButtonText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '800',
     color: '#FFFFFF',
   },
   modalStartButton: {
     flex: 1,
-    borderRadius: 8,
+    borderRadius: 25,
     overflow: 'hidden',
   },
   modalStartButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   modalStartButtonGradient: {
-    paddingVertical: 14,
+    height: 50,
+    backgroundColor: ICE,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   modalStartButtonText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '800',
     color: '#000000',
   },
   // Attachment styles
   attachmentButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
   },
   attachmentButtonText: {
     fontSize: 24,
-    color: '#9BDDFF',
+    color: ICE,
     fontWeight: '300',
   },
   attachmentsContainer: {
@@ -3202,7 +3173,9 @@ const styles = StyleSheet.create({
   fileAttachmentOther: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: STEEL.rule,
     padding: 10,
     borderRadius: 8,
     marginBottom: 4,
@@ -3231,7 +3204,7 @@ const styles = StyleSheet.create({
   },
   attachmentFileSizeOther: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.5)',
+    color: STEEL.mute,
     marginTop: 2,
   },
   youtubeContainer: {
@@ -3242,22 +3215,22 @@ const styles = StyleSheet.create({
   preparingVideoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: STEEL.bg,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: STEEL.rule,
     paddingVertical: 8,
     paddingHorizontal: 12,
     gap: 8,
   },
   preparingVideoText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: STEEL.sub,
     fontSize: 13,
   },
   // Attachment preview styles
   attachmentPreviewContainer: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: STEEL.bg,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: STEEL.rule,
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
@@ -3280,7 +3253,9 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -3320,7 +3295,7 @@ const styles = StyleSheet.create({
   },
   attachmentPreviewName: {
     fontSize: 10,
-    color: 'rgba(255,255,255,0.6)',
+    color: STEEL.sub,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -3335,7 +3310,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: 1.5,
-    backgroundColor: '#9BDDFF',
+    backgroundColor: ICE,
   },
   uploadError: {
     fontSize: 9,
@@ -3356,8 +3331,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 70,
     left: 12,
-    backgroundColor: '#1A1A1A',
-    borderRadius: 12,
+    backgroundColor: STEEL.card,
+    borderRadius: 14,
     paddingVertical: 8,
     paddingHorizontal: 4,
     shadowColor: '#000',
@@ -3366,7 +3341,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
   },
   attachmentMenuPopupItem: {
     flexDirection: 'row',
@@ -3381,7 +3356,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   attachmentMenu: {
-    backgroundColor: '#1A1A1A',
+    backgroundColor: STEEL.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingTop: 12,
@@ -3393,7 +3368,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: STEEL.rule,
   },
   attachmentMenuIcon: {
     fontSize: 24,
@@ -3447,5 +3422,53 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '300',
     lineHeight: 32,
+  },
+  conversationItemFirst: {
+    borderTopWidth: 0,
+  },
+  conversationPreviewUnread: {
+    color: '#e5e7eb',
+  },
+  conversationMeta: {
+    alignItems: 'flex-end',
+    gap: 6,
+    marginLeft: 10,
+  },
+  unreadDot: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    backgroundColor: ICE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadDotText: {
+    color: '#000',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  tag: {
+    borderWidth: 1,
+    borderColor: STEEL.hair,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    marginLeft: 6,
+  },
+  tagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    color: STEEL.sub,
+  },
+  chatHeaderAvatarText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: ICE,
+  },
+  chatHeaderText: {
+    flex: 1,
+    minWidth: 0,
   },
 });

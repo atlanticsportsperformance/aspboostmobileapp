@@ -11,7 +11,6 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
 import { resetWorkout } from '../lib/logger/resetWorkout';
 import { createRackApi, type RackClient } from '../lib/rack/api';
@@ -19,6 +18,9 @@ import { LOGGER_COLORS } from '../lib/logger/theme';
 import { pendingCompletions } from '../lib/logger/pendingComplete';
 import { markWorkoutListDirty } from '../lib/workoutRefreshSignal';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Kpi, KpiRow } from '../components/hitting/steel';
+
+const ICE = STEEL.force;
 
 interface ExerciseLog {
   id: string;
@@ -297,7 +299,6 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
   function formatDate(dateString: string) {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
-      weekday: 'long',
       month: 'short',
       day: 'numeric',
     });
@@ -389,7 +390,7 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#9BDDFF" />
+          <ActivityIndicator size="large" color={ICE} />
           <Text style={styles.loadingText}>Loading workout...</Text>
         </View>
       </SafeAreaView>
@@ -422,62 +423,36 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.backButtonIcon}>‹</Text>
-          <Text style={styles.backButtonText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Completed Workout</Text>
-        <View style={styles.headerPlaceholder} />
-      </View>
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[styles.contentContainer, tabPad]}
       >
-        {/* Workout Summary Card */}
-        <LinearGradient
-          colors={['rgba(16, 185, 129, 0.2)', 'rgba(16, 185, 129, 0.05)']}
-          style={styles.summaryCard}
-        >
+        {/* Header — steel kit. Bleeds out of the scroll padding so its own
+            16px inset lines up with the body. */}
+        <View style={styles.headerBleed}>
+          <ScreenHeader title="Completed Workout" onBack={() => navigation.goBack()} />
+        </View>
+
+        {/* Summary — outlined COMPLETED pill, name, KPI row. No card. */}
+        <View style={styles.summary}>
           <View style={styles.completedBadge}>
-            <Text style={styles.completedBadgeIcon}>✓</Text>
-            <Text style={styles.completedBadgeText}>COMPLETED</Text>
+            <Text style={styles.completedBadgeText}>✓ COMPLETED</Text>
           </View>
 
           <Text style={styles.workoutName}>{workout.workouts.name}</Text>
 
-          <View style={styles.summaryDetails}>
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>Date</Text>
-              <Text style={styles.summaryValue}>{completedDate}</Text>
-            </View>
-            {completedTime && (
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Time</Text>
-                <Text style={styles.summaryValue}>{completedTime}</Text>
-              </View>
-            )}
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>Sets Logged</Text>
-              <Text style={styles.summaryValue}>{totalSetsLogged}</Text>
-            </View>
+          <KpiRow style={styles.kpiRow}>
+            <Kpi label="DATE" value={completedDate} size={16} />
+            {completedTime && <Kpi label="TIME" value={completedTime} size={16} />}
+            <Kpi label="SETS" value={String(totalSetsLogged)} size={16} />
             {workout.session_rpe != null && (
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Session RPE</Text>
-                <Text style={[styles.summaryValue, { color: LOGGER_COLORS.rpe }]}>{workout.session_rpe}</Text>
-              </View>
+              <Kpi label="SESSION RPE" value={String(workout.session_rpe)} size={16} color={LOGGER_COLORS.rpe} />
             )}
-          </View>
-        </LinearGradient>
+          </KpiRow>
+        </View>
 
         {/* Exercise Logs */}
-        <Text style={styles.sectionTitle}>Exercise Logs</Text>
+        <Text style={styles.sectionTitle}>EXERCISE LOGS</Text>
 
         {workout.workouts.routines
           .sort((a, b) => a.order_index - b.order_index)
@@ -517,7 +492,10 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
                     'Unnamed';
 
                   return (
-                    <View key={exercise.id} style={styles.exerciseCard}>
+                    <View
+                      key={exercise.id}
+                      style={[styles.exerciseCard, exerciseIndex === 0 && styles.exerciseCardFirst]}
+                    >
                       <View style={styles.exerciseHeader}>
                         <View style={styles.exerciseCodeBadge}>
                           <Text style={styles.exerciseCode}>
@@ -528,13 +506,9 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
                           {displayName}
                         </Text>
                         {hasLogs ? (
-                          <View style={styles.loggedBadge}>
-                            <Text style={styles.loggedBadgeText}>✓</Text>
-                          </View>
+                          <Text style={styles.loggedBadgeText}>✓</Text>
                         ) : (
-                          <View style={styles.skippedBadge}>
-                            <Text style={styles.skippedBadgeText}>—</Text>
-                          </View>
+                          <Text style={styles.skippedBadgeText}>—</Text>
                         )}
                       </View>
 
@@ -648,7 +622,7 @@ export default function CompletedWorkoutScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: STEEL.bg,
   },
   loadingContainer: {
     flex: 1,
@@ -657,279 +631,217 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   loadingText: {
-    fontSize: 16,
-    color: '#9CA3AF',
+    fontSize: 14,
+    color: STEEL.sub,
   },
   errorText: {
-    fontSize: 18,
-    color: '#EF4444',
+    fontSize: 16,
+    fontWeight: '700',
+    color: STEEL.text,
     marginBottom: 16,
   },
   backButtonLarge: {
-    backgroundColor: 'rgba(155, 221, 255, 0.2)',
+    borderWidth: 1,
+    borderColor: STEEL.hair,
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   backButtonLargeText: {
-    color: '#9BDDFF',
-    fontSize: 16,
-    fontWeight: '600',
+    color: STEEL.text,
+    fontSize: 15,
+    fontWeight: '800',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  backButtonIcon: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#9BDDFF',
-  },
-  backButtonText: {
-    fontSize: 16,
-    color: '#9BDDFF',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  headerPlaceholder: {
-    width: 60,
+  headerBleed: {
+    marginHorizontal: -16,
   },
   scrollView: {
     flex: 1,
   },
   contentContainer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
-  summaryCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+  summary: {
+    marginTop: 14,
   },
   completedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 12,
-  },
-  completedBadgeIcon: {
-    fontSize: 14,
-    color: '#10B981',
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: 'rgba(52,211,153,0.5)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   completedBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#10B981',
-    letterSpacing: 1,
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: STEEL.good,
+    letterSpacing: 1.2,
   },
   workoutName: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 16,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: STEEL.text,
+    marginTop: 10,
   },
-  summaryDetails: {
-    flexDirection: 'row',
-    gap: 24,
-  },
-  summaryItem: {
-    gap: 4,
-  },
-  summaryLabel: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-  },
-  summaryValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+  kpiRow: {
+    marginTop: 14,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 16,
+    color: '#e5e7eb',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 2,
+    marginTop: 32,
+    marginBottom: 14,
   },
   routineSection: {
-    marginBottom: 20,
+    paddingTop: 16,
+    paddingBottom: 4,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.hair,
   },
   routineHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 10,
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+    marginBottom: 6,
   },
   routineLetter: {
-    fontSize: 14,
+    color: ICE,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#9BDDFF',
-    backgroundColor: 'rgba(155, 221, 255, 0.2)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+    letterSpacing: 2,
   },
   routineName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: STEEL.text,
   },
   routineNotesContainer: {
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.2)',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
+    borderLeftWidth: 2,
+    borderLeftColor: STEEL.hair,
+    paddingLeft: 10,
+    marginTop: 6,
+    marginBottom: 8,
   },
   routineNotes: {
-    fontSize: 14,
-    color: '#93C5FD',
-    lineHeight: 20,
+    fontSize: 12.5,
+    color: STEEL.sub,
+    lineHeight: 18,
   },
   exerciseCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 11,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
+  },
+  exerciseCardFirst: {
+    borderTopWidth: 0,
   },
   exerciseHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 10,
   },
   exerciseCodeBadge: {
-    backgroundColor: 'rgba(155, 221, 255, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    width: 30,
+    borderWidth: 1,
+    borderColor: STEEL.hair,
     borderRadius: 6,
+    paddingVertical: 2,
+    alignItems: 'center',
   },
   exerciseCode: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#9BDDFF',
+    fontSize: 11,
+    fontWeight: '800',
+    color: STEEL.sub,
   },
   exerciseName: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  loggedBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: STEEL.text,
   },
   loggedBadgeText: {
-    fontSize: 14,
-    color: '#10B981',
-    fontWeight: 'bold',
-  },
-  skippedBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(156, 163, 175, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    fontSize: 15,
+    color: STEEL.good,
+    fontWeight: '900',
   },
   skippedBadgeText: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    fontWeight: 'bold',
+    fontSize: 15,
+    color: STEEL.past,
+    fontWeight: '900',
   },
   setsContainer: {
-    gap: 6,
+    marginTop: 6,
+    marginLeft: 40,
   },
   setRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    gap: 14,
+    paddingVertical: 2,
   },
   setNumber: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    fontWeight: '500',
+    width: 40,
+    fontSize: 12.5,
+    color: STEEL.mute,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   setData: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '600',
+    flex: 1,
+    fontSize: 12.5,
+    color: STEEL.text,
+    fontVariant: ['tabular-nums'],
   },
   noLogsText: {
-    fontSize: 13,
-    color: '#6B7280',
-    fontStyle: 'italic',
+    marginTop: 4,
+    marginLeft: 40,
+    fontSize: 12.5,
+    color: STEEL.past,
   },
   reopenButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(155, 221, 255, 0.12)',
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1,
-    borderColor: 'rgba(155, 221, 255, 0.35)',
-    borderRadius: 12,
-    paddingVertical: 14,
-    marginTop: 24,
+    borderColor: STEEL.hair,
+    marginTop: 20,
   },
   reopenButtonIcon: {
-    fontSize: 16,
-    color: '#9BDDFF',
+    fontSize: 15,
+    color: STEEL.text,
   },
   reopenButtonText: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#9BDDFF',
-    letterSpacing: 0.3,
+    fontWeight: '800',
+    color: STEEL.text,
   },
   resetButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1,
-    borderColor: '#ef4444',
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderColor: STEEL.bad,
     marginTop: 12,
   },
   resetButtonIcon: {
-    fontSize: 18,
-    color: '#EF4444',
+    fontSize: 16,
+    color: STEEL.bad,
   },
   resetButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#EF4444',
+    fontSize: 15,
+    fontWeight: '800',
+    color: STEEL.bad,
   },
   bottomSpacer: {
     height: 40,
@@ -943,67 +855,70 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalContainer: {
-    backgroundColor: '#1A1A1A',
-    borderRadius: 24,
+    backgroundColor: STEEL.card,
+    borderRadius: 20,
     padding: 24,
     width: '100%',
     maxWidth: 340,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: STEEL.hair,
   },
   modalIconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: STEEL.bad,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
   modalIcon: {
-    fontSize: 32,
-    color: '#EF4444',
+    fontSize: 28,
+    color: STEEL.bad,
   },
   modalTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    color: STEEL.text,
     marginBottom: 8,
   },
   modalDescription: {
-    fontSize: 14,
-    color: '#9CA3AF',
+    fontSize: 13.5,
+    color: STEEL.sub,
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 20,
   },
   modalActions: {
     width: '100%',
-    gap: 12,
+    gap: 10,
   },
   modalDangerButton: {
-    backgroundColor: '#EF4444',
-    borderRadius: 12,
-    paddingVertical: 14,
+    backgroundColor: STEEL.bad,
+    borderRadius: 25,
+    height: 50,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   modalDangerButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     color: '#FFFFFF',
   },
   modalCancelButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderRadius: 25,
+    height: 50,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: STEEL.hair,
   },
   modalCancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    color: STEEL.text,
   },
 });

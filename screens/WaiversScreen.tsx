@@ -12,30 +12,21 @@ import {
   BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { getAthleteWaivers, formatSignatureType, formatWaiverDate } from '../lib/waiverApi';
 import { SignedWaiver, PendingWaiver } from '../types/waiver';
 import WaiverSigningSheet from '../components/booking/WaiverSigningSheet';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Section } from '../components/hitting/steel';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
-const COLORS = {
-  primary: '#9BDDFF',
-  primaryDark: '#7BC5F0',
-  black: '#0A0A0A',
-  white: '#FFFFFF',
-  gray400: '#9CA3AF',
-  gray500: '#6B7280',
-  gray600: '#4B5563',
-  gray700: '#374151',
-  gray800: '#1F2937',
-  green500: '#22C55E',
-  yellow500: '#EAB308',
-  red500: '#EF4444',
-};
+// Steel look: ice is the only accent; warm colours appear only as strokes/text.
+const ICE = STEEL.force;
+const CHIP_ON = '#1b2430';
+const CHIP_ON_BORDER = '#2a3442';
+const GOOD_STROKE = 'rgba(52,211,153,0.45)';
 
 export default function WaiversScreen({ navigation, route }: any) {
   // blocking mode kept as an optional flag — triggered when mobile booking
@@ -187,11 +178,31 @@ export default function WaiversScreen({ navigation, route }: any) {
     return text;
   };
 
+  // "1 to sign · 1 signed" — built from the loaded lists.
+  const headerSubtitle = [
+    pendingWaivers.length > 0 ? `${pendingWaivers.length} to sign` : null,
+    `${signedWaivers.length} signed`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  // Steel header. Blocking mode has no way back, so it drops the Back link
+  // but keeps the same title/subtitle type.
+  const renderHeader = (subtitle?: string) =>
+    blocking ? (
+      <View style={styles.blockingHeader}>
+        <Text style={styles.blockingHeaderTitle}>Waivers</Text>
+        {subtitle ? <Text style={styles.blockingHeaderSubtitle}>{subtitle}</Text> : null}
+      </View>
+    ) : (
+      <ScreenHeader title="Waivers" subtitle={subtitle} onBack={() => navigation.goBack()} />
+    );
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={ICE} />
         </View>
       </SafeAreaView>
     );
@@ -202,40 +213,22 @@ export default function WaiversScreen({ navigation, route }: any) {
   if (loadError) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          {blocking ? (
-            <View style={styles.headerPlaceholder} />
-          ) : (
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="chevron-back" size={24} color={COLORS.primary} />
-            </TouchableOpacity>
-          )}
-          <Text style={styles.headerTitle}>Waivers</Text>
-          <View style={styles.headerPlaceholder} />
-        </View>
+        {renderHeader()}
         <View style={styles.loadingContainer}>
-          <Ionicons name="cloud-offline-outline" size={48} color={COLORS.gray600} />
-          <Text style={{ color: COLORS.gray400, fontSize: 15, marginTop: 16, marginBottom: 24, textAlign: 'center', paddingHorizontal: 32 }}>
+          <Ionicons name="cloud-offline-outline" size={48} color={STEEL.past} />
+          <Text style={styles.errorText}>
             Could not load your waivers. Check your connection and try again.
           </Text>
-          <TouchableOpacity
-            style={{ paddingVertical: 12, paddingHorizontal: 28, backgroundColor: COLORS.primary, borderRadius: 12 }}
-            onPress={() => loadData()}
-          >
-            <Text style={{ color: COLORS.black, fontWeight: '700', fontSize: 15 }}>Retry</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={() => loadData()}>
+            <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
           {blocking && (
             <TouchableOpacity
-              style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={styles.dashboardLink}
               onPress={() => navigateToDashboard()}
             >
-              <Ionicons name="home-outline" size={14} color={COLORS.gray400} />
-              <Text style={{ color: COLORS.gray400, fontSize: 13, fontWeight: '600' }}>
-                Back to dashboard
-              </Text>
+              <Ionicons name="home-outline" size={14} color={STEEL.sub} />
+              <Text style={styles.dashboardLinkText}>Back to dashboard</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -245,144 +238,110 @@ export default function WaiversScreen({ navigation, route }: any) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        {blocking ? (
-          <View style={styles.headerPlaceholder} />
-        ) : (
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="chevron-back" size={24} color={COLORS.primary} />
-          </TouchableOpacity>
-        )}
-        <Text style={styles.headerTitle}>Waivers</Text>
-        <View style={styles.headerPlaceholder} />
-      </View>
-
-      {blocking && pendingWaivers.length > 0 && (
-        <View
-          style={{
-            marginHorizontal: 16,
-            marginTop: 12,
-            padding: 14,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(255,255,255,0.05)',
-            flexDirection: 'row',
-            gap: 10,
-          }}
-        >
-          <Ionicons name="lock-closed" size={20} color={COLORS.red500} style={{ marginTop: 2 }} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>
-              Sign required waivers to continue
-            </Text>
-            <Text style={{ color: '#d1d5db', fontSize: 12, marginTop: 4, lineHeight: 17 }}>
-              You have {pendingWaivers.length} required waiver
-              {pendingWaivers.length === 1 ? '' : 's'} to sign before you can
-              use ASP Boost. Booking, logging workouts, and other features are
-              blocked until every required waiver is signed.
-            </Text>
-          </View>
-        </View>
-      )}
-
       <ScrollView
         style={styles.content}
-        contentContainerStyle={tabPad ?? undefined}
+        contentContainerStyle={[styles.contentInner, tabPad]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor="#1A1A1A"
+            tintColor={ICE} colors={[ICE]} progressBackgroundColor="#1A1A1A"
           />
         }
       >
-        {/* Pending Waivers Section */}
-        {pendingWaivers.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Ionicons name="alert-circle" size={18} color={COLORS.yellow500} />
-              <Text style={styles.sectionTitle}>Needs Signature</Text>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{pendingWaivers.length}</Text>
-              </View>
-            </View>
+        {/* Header — bleeds out of the scroll padding so its own 16px inset
+            lines up with the body. */}
+        <View style={styles.headerBleed}>{renderHeader(headerSubtitle)}</View>
 
-            {pendingWaivers.map((waiver) => (
-              <TouchableOpacity
-                key={waiver.id}
-                style={styles.pendingCard}
-                onPress={() => handleSignWaiver(waiver)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.cardContent}>
-                  <View style={styles.cardIcon}>
-                    <Ionicons name="document-text" size={20} color={COLORS.yellow500} />
-                  </View>
-                  <View style={styles.cardInfo}>
-                    <Text style={styles.cardTitle}>{waiver.name}</Text>
-                    {waiver.description && (
-                      <Text style={styles.cardDescription} numberOfLines={1}>
-                        {waiver.description}
-                      </Text>
-                    )}
-                    <Text style={styles.pendingLabel}>Tap to sign</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color={COLORS.gray500} />
-                </View>
-              </TouchableOpacity>
-            ))}
+        {blocking && pendingWaivers.length > 0 && (
+          <View style={styles.blockingBanner}>
+            <Ionicons name="lock-closed-outline" size={18} color={STEEL.bad} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.blockingBannerTitle}>
+                Sign required waivers to continue
+              </Text>
+              <Text style={styles.blockingBannerText}>
+                You have {pendingWaivers.length} required waiver
+                {pendingWaivers.length === 1 ? '' : 's'} to sign before you can
+                use ASP Boost. Booking, logging workouts, and other features are
+                blocked until every required waiver is signed.
+              </Text>
+            </View>
           </View>
         )}
 
-        {/* Signed Waivers Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="checkmark-circle" size={18} color={COLORS.green500} />
-            <Text style={styles.sectionTitle}>Signed Waivers</Text>
-          </View>
+        {/* Pending Waivers Section */}
+        {pendingWaivers.length > 0 && (
+          <Section first title="NEEDS SIGNATURE" right={`${pendingWaivers.length}`}>
+            {pendingWaivers.map((waiver, i) => (
+              <TouchableOpacity
+                key={waiver.id}
+                style={[styles.listRow, i === 0 && styles.listRowFirst]}
+                onPress={() => handleSignWaiver(waiver)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="create-outline" size={16} color={ICE} />
+                </View>
+                <View style={styles.listRowMid}>
+                  <Text style={styles.listRowTitle} numberOfLines={1}>{waiver.name}</Text>
+                  <Text style={styles.listRowSub} numberOfLines={1}>
+                    {waiver.description || 'Tap to sign'}
+                  </Text>
+                </View>
+                <View style={styles.signPill}>
+                  <Text style={styles.signPillText}>Sign</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </Section>
+        )}
 
+        {/* Signed Waivers Section */}
+        <Section
+          first={pendingWaivers.length === 0}
+          title="SIGNED"
+          right={signedWaivers.length > 0 ? `${signedWaivers.length}` : undefined}
+        >
           {signedWaivers.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Ionicons name="document-outline" size={32} color={COLORS.gray600} />
               <Text style={styles.emptyText}>No signed waivers yet</Text>
             </View>
           ) : (
-            signedWaivers.map((waiver) => (
+            signedWaivers.map((waiver, i) => (
               <TouchableOpacity
                 key={waiver.id}
-                style={[styles.signedCard, waiver.needsResigning && styles.needsResigningCard]}
+                style={[styles.listRow, i === 0 && styles.listRowFirst]}
                 onPress={() => setSelectedWaiver(waiver)}
                 activeOpacity={0.7}
               >
-                <View style={styles.cardContent}>
-                  <View style={[styles.cardIcon, styles.signedIcon]}>
-                    <Ionicons
-                      name={waiver.needsResigning ? 'alert' : 'checkmark'}
-                      size={20}
-                      color={waiver.needsResigning ? COLORS.yellow500 : COLORS.green500}
-                    />
-                  </View>
-                  <View style={styles.cardInfo}>
-                    <Text style={styles.cardTitle}>{waiver.waiver.name}</Text>
-                    <Text style={styles.cardMeta}>
-                      Signed {formatWaiverDate(waiver.signedAt)} • {formatSignatureType(waiver.signatureType)}
-                    </Text>
-                    {waiver.needsResigning && (
-                      <Text style={styles.resiginingLabel}>New version available</Text>
-                    )}
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color={COLORS.gray500} />
+                <View
+                  style={[
+                    styles.outlineCircle,
+                    { borderColor: waiver.needsResigning ? STEEL.warn : GOOD_STROKE },
+                  ]}
+                >
+                  <Ionicons
+                    name={waiver.needsResigning ? 'alert' : 'checkmark'}
+                    size={16}
+                    color={waiver.needsResigning ? STEEL.warn : STEEL.good}
+                  />
                 </View>
+                <View style={styles.listRowMid}>
+                  <Text style={styles.listRowTitle} numberOfLines={1}>{waiver.waiver.name}</Text>
+                  <Text style={styles.listRowSub} numberOfLines={1}>
+                    Signed {formatWaiverDate(waiver.signedAt)} · {formatSignatureType(waiver.signatureType)}
+                  </Text>
+                  {waiver.needsResigning && (
+                    <Text style={styles.resiginingLabel}>New version available</Text>
+                  )}
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={STEEL.past} />
               </TouchableOpacity>
             ))
           )}
-        </View>
+        </Section>
 
         <View style={styles.footer} />
       </ScrollView>
@@ -398,15 +357,12 @@ export default function WaiversScreen({ navigation, route }: any) {
           <View style={styles.modalSheet}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderLeft}>
-                <Ionicons name="document-text" size={20} color={COLORS.green500} />
-                <Text style={styles.modalTitle}>Waiver Details</Text>
-              </View>
+              <Text style={styles.modalTitle}>WAIVER DETAILS</Text>
               <TouchableOpacity
                 style={styles.modalCloseButton}
                 onPress={() => setSelectedWaiver(null)}
               >
-                <Ionicons name="close" size={24} color={COLORS.gray400} />
+                <Ionicons name="close" size={18} color={STEEL.sub} />
               </TouchableOpacity>
             </View>
 
@@ -415,21 +371,21 @@ export default function WaiversScreen({ navigation, route }: any) {
                 <Text style={styles.modalWaiverName}>{selectedWaiver.waiver.name}</Text>
 
                 {/* Signature Info */}
-                <View style={styles.signatureInfoCard}>
-                  <View style={styles.signatureInfoRow}>
-                    <Text style={styles.signatureInfoLabel}>Signed On</Text>
+                <View style={styles.signatureInfo}>
+                  <View style={[styles.signatureInfoRow, styles.signatureInfoRowFirst]}>
+                    <Text style={styles.signatureInfoLabel}>SIGNED ON</Text>
                     <Text style={styles.signatureInfoValue}>
                       {formatWaiverDate(selectedWaiver.signedAt)}
                     </Text>
                   </View>
                   <View style={styles.signatureInfoRow}>
-                    <Text style={styles.signatureInfoLabel}>Method</Text>
+                    <Text style={styles.signatureInfoLabel}>METHOD</Text>
                     <Text style={styles.signatureInfoValue}>
                       {formatSignatureType(selectedWaiver.signatureType)}
                     </Text>
                   </View>
                   <View style={styles.signatureInfoRow}>
-                    <Text style={styles.signatureInfoLabel}>Version</Text>
+                    <Text style={styles.signatureInfoLabel}>VERSION</Text>
                     <Text style={styles.signatureInfoValue}>
                       v{selectedWaiver.waiverVersion}
                       {selectedWaiver.needsResigning && (
@@ -439,7 +395,7 @@ export default function WaiversScreen({ navigation, route }: any) {
                   </View>
                   {selectedWaiver.signedByRelationship && (
                     <View style={styles.signatureInfoRow}>
-                      <Text style={styles.signatureInfoLabel}>Signed By</Text>
+                      <Text style={styles.signatureInfoLabel}>SIGNED BY</Text>
                       <Text style={styles.signatureInfoValue}>
                         {selectedWaiver.signedByRelationship}
                       </Text>
@@ -448,12 +404,10 @@ export default function WaiversScreen({ navigation, route }: any) {
                 </View>
 
                 {/* Waiver Content */}
-                <Text style={styles.contentLabel}>Waiver Content</Text>
-                <View style={styles.contentCard}>
-                  <Text style={styles.contentText}>
-                    {renderWaiverContent(selectedWaiver.waiver.content)}
-                  </Text>
-                </View>
+                <Text style={styles.contentLabel}>WAIVER CONTENT</Text>
+                <Text style={styles.contentText}>
+                  {renderWaiverContent(selectedWaiver.waiver.content)}
+                </Text>
               </ScrollView>
             )}
           </View>
@@ -486,142 +440,154 @@ export default function WaiversScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.black,
+    backgroundColor: STEEL.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: {
+  headerBleed: { marginHorizontal: -16 },
+  // Blocking-mode header: same type as ScreenHeader, no Back link.
+  blockingHeader: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, gap: 4 },
+  blockingHeaderTitle: { color: STEEL.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.6 },
+  blockingHeaderSubtitle: { color: STEEL.sub, fontSize: 13.5, fontWeight: '500' },
+  errorText: {
+    color: STEEL.sub,
+    fontSize: 14,
+    marginTop: 16,
+    marginBottom: 24,
+    textAlign: 'center',
+    paddingHorizontal: 32,
+  },
+  retryButton: {
+    height: 44,
+    paddingHorizontal: 28,
+    borderRadius: 22,
+    backgroundColor: ICE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryButtonText: {
+    color: '#000',
+    fontWeight: '800',
+    fontSize: 15,
+  },
+  dashboardLink: {
+    marginTop: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+    gap: 6,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.white,
-  },
-  headerPlaceholder: {
-    width: 40,
+  dashboardLinkText: {
+    color: STEEL.sub,
+    fontSize: 13,
+    fontWeight: '600',
   },
   content: {
     flex: 1,
+  },
+  contentInner: {
     paddingHorizontal: 16,
   },
-  section: {
-    marginTop: 24,
-  },
-  sectionHeader: {
+  blockingBanner: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: STEEL.bad,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
+    gap: 10,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.white,
+  blockingBannerTitle: {
+    color: STEEL.text,
+    fontWeight: '800',
+    fontSize: 13.5,
   },
-  badge: {
-    backgroundColor: COLORS.yellow500,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  badgeText: {
+  blockingBannerText: {
+    color: STEEL.sub,
     fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.black,
+    marginTop: 3,
+    lineHeight: 17,
   },
-  pendingCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#eab308',
-  },
-  signedCard: {
-    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-    borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.2)',
-  },
-  needsResigningCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderColor: '#eab308',
-  },
-  cardContent: {
+
+  // Hairline list rows
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    gap: 12,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
   },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+  listRowFirst: {
+    borderTopWidth: 0,
+    paddingTop: 0,
+  },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
-  signedIcon: {
-    backgroundColor: 'rgba(34, 197, 94, 0.2)',
+  // Signed: outlined circle on black (green check, or amber when a new
+  // version needs re-signing) — stroke only, no tinted fill.
+  outlineCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  cardInfo: {
+  listRowMid: {
     flex: 1,
+    minWidth: 0,
   },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.white,
-    marginBottom: 2,
+  listRowTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: STEEL.text,
   },
-  cardDescription: {
-    fontSize: 13,
-    color: COLORS.gray400,
-  },
-  cardMeta: {
+  listRowSub: {
     fontSize: 12,
-    color: COLORS.gray500,
-  },
-  pendingLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.yellow500,
-    marginTop: 4,
+    color: STEEL.mute,
+    marginTop: 2,
   },
   resiginingLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: STEEL.warn,
+    marginTop: 3,
+  },
+  signPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: ICE,
+  },
+  signPillText: {
+    color: '#000',
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.yellow500,
-    marginTop: 4,
+    fontWeight: '800',
   },
   emptyCard: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    paddingVertical: 22,
+    paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderStyle: 'dashed',
+    borderColor: STEEL.hair,
   },
   emptyText: {
-    fontSize: 14,
-    color: COLORS.gray500,
-    marginTop: 12,
+    fontSize: 13,
+    color: STEEL.mute,
   },
   footer: {
     height: 40,
@@ -633,9 +599,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: COLORS.black,
+    backgroundColor: STEEL.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: STEEL.hair,
     maxHeight: SCREEN_HEIGHT * 0.85,
     paddingBottom: 34,
   },
@@ -644,79 +613,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
+    paddingTop: 18,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  modalHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    borderBottomColor: STEEL.rule,
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.white,
+    color: '#e5e7eb',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 2,
   },
   modalCloseButton: {
-    padding: 4,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: STEEL.rule,
+    backgroundColor: STEEL.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalContent: {
     paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingTop: 18,
   },
   modalWaiverName: {
     fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.white,
-    marginBottom: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    color: STEEL.text,
+    marginBottom: 14,
   },
-  signatureInfoCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
-    padding: 16,
+  signatureInfo: {
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   signatureInfoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
+  },
+  signatureInfoRowFirst: {
+    borderTopWidth: 0,
+    paddingTop: 0,
   },
   signatureInfoLabel: {
-    fontSize: 14,
-    color: COLORS.gray400,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    color: STEEL.mute,
   },
   signatureInfoValue: {
     fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.white,
+    fontWeight: '700',
+    color: STEEL.text,
   },
   newVersionText: {
-    color: COLORS.yellow500,
-    fontWeight: '600',
+    color: STEEL.warn,
+    fontWeight: '700',
   },
   contentLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.gray400,
-    marginBottom: 8,
-  },
-  contentCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    color: '#e5e7eb',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 2,
+    paddingTop: 18,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.hair,
+    marginBottom: 10,
   },
   contentText: {
-    fontSize: 14,
-    color: COLORS.gray400,
-    lineHeight: 22,
+    fontSize: 13,
+    color: STEEL.sub,
+    lineHeight: 20,
+    marginBottom: 20,
   },
 });

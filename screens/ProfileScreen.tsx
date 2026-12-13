@@ -14,33 +14,18 @@ import {
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import { supabase } from '../lib/supabase';
 import { unregisterPushToken } from '../lib/pushNotifications';
 import { performLogout } from '../lib/logout';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader, Section } from '../components/hitting/steel';
 
-const COLORS = {
-  primary: '#9BDDFF',
-  primaryDark: '#7BC5F0',
-  secondary: '#F5F0E6',
-  black: '#0A0A0A',
-  white: '#FFFFFF',
-  gray100: '#F3F4F6',
-  gray200: '#E5E7EB',
-  gray300: '#D1D5DB',
-  gray400: '#9CA3AF',
-  gray500: '#6B7280',
-  gray600: '#4B5563',
-  gray700: '#374151',
-  gray800: '#1F2937',
-  red500: '#EF4444',
-  green500: '#22C55E',
-  yellow500: '#EAB308',
-  purple500: '#A855F7',
-};
+// Steel look: ice is the only accent; selected/icon circles use the steel chip.
+const ICE = STEEL.force;
+const CHIP_ON = '#1b2430';
+const CHIP_ON_BORDER = '#2a3442';
 
 interface Athlete {
   id: string;
@@ -496,7 +481,7 @@ export default function ProfileScreen({ navigation, route }: any) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={ICE} />
           <Text style={styles.loadingText}>Loading profile...</Text>
         </View>
       </SafeAreaView>
@@ -509,7 +494,7 @@ export default function ProfileScreen({ navigation, route }: any) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color={COLORS.gray400} />
+          <Ionicons name="alert-circle-outline" size={48} color={STEEL.past} />
           <Text style={styles.loadingText}>Failed to load profile</Text>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
             <Text style={styles.backButtonText}>Go Back</Text>
@@ -519,22 +504,26 @@ export default function ProfileScreen({ navigation, route }: any) {
     );
   }
 
+  // Height · weight line under the name (athlete only).
+  const bodyLine = athlete
+    ? [
+        athlete.height_inches != null && athlete.height_inches > 0
+          ? `${Math.floor(athlete.height_inches / 12)}'${athlete.height_inches % 12}"`
+          : null,
+        athlete.weight_lbs != null && athlete.weight_lbs > 0
+          ? `${athlete.weight_lbs} lbs`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+
   return (
     <SafeAreaView style={styles.container} edges={tabPad ? ['top', 'left', 'right'] : undefined}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackButton}>
-            <Ionicons name="chevron-back" size={24} color={COLORS.gray400} />
-            <Text style={styles.headerBackText}>Back</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Profile Settings</Text>
-          <Text style={styles.headerSubtitle}>Manage your account and preferences</Text>
-        </View>
-
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={[styles.scrollContent, tabPad]}
@@ -543,244 +532,256 @@ export default function ProfileScreen({ navigation, route }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor="#1A1A1A"
+              tintColor={ICE} colors={[ICE]} progressBackgroundColor="#1A1A1A"
             />
           }
         >
-          {/* Profile Info Card — renders from athlete for athlete users, or
-              from parentProfile for parent users (parents don't have an
+          {/* Header — steel kit. Bleeds out of the scroll padding so its own
+              16px inset lines up with the body. */}
+          <View style={styles.headerBleed}>
+            <ScreenHeader
+              title="Profile"
+              subtitle="Manage your account and preferences"
+              onBack={() => navigation.goBack()}
+            />
+          </View>
+
+          {/* Identity — renders from athlete for athlete users, or from
+              parentProfile for parent users (parents don't have an
               athletes row, so athlete is null for them). */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={styles.profileHeader}>
-                <LinearGradient
-                  colors={[COLORS.primary, COLORS.primaryDark]}
-                  style={styles.avatar}
-                >
-                  <Text style={styles.avatarText}>
-                    {isParent
-                      ? `${parentProfile?.first_name?.[0] ?? ''}${parentProfile?.last_name?.[0] ?? ''}`
-                      : `${athlete?.first_name?.[0] ?? ''}${athlete?.last_name?.[0] ?? ''}`}
-                  </Text>
-                </LinearGradient>
-                <View style={styles.profileInfo}>
-                  <Text style={styles.profileName}>
-                    {isParent
-                      ? `${parentProfile?.first_name ?? ''} ${parentProfile?.last_name ?? ''}`.trim() || 'Parent'
-                      : `${athlete?.first_name ?? ''} ${athlete?.last_name ?? ''}`.trim()}
-                  </Text>
-                  <Text style={styles.profileEmail}>
-                    {isParent ? parentProfile?.email ?? '' : athlete?.email ?? ''}
-                  </Text>
-                </View>
-              </View>
-              {!isParent && athlete && (
-                <TouchableOpacity
-                  onPress={() => {
-                    if (editingProfile) {
-                      populateFormFields(athlete);
-                      setProfileError('');
-                      setProfileSuccess('');
-                    }
-                    setEditingProfile(!editingProfile);
-                  }}
-                  style={styles.editButton}
-                >
-                  <Ionicons name={editingProfile ? 'close' : 'pencil'} size={18} color={COLORS.gray400} />
-                </TouchableOpacity>
-              )}
+          <View style={styles.identityRow}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {isParent
+                  ? `${parentProfile?.first_name?.[0] ?? ''}${parentProfile?.last_name?.[0] ?? ''}`
+                  : `${athlete?.first_name?.[0] ?? ''}${athlete?.last_name?.[0] ?? ''}`}
+              </Text>
             </View>
+            <View style={styles.profileInfo}>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {isParent
+                  ? `${parentProfile?.first_name ?? ''} ${parentProfile?.last_name ?? ''}`.trim() || 'Parent'
+                  : `${athlete?.first_name ?? ''} ${athlete?.last_name ?? ''}`.trim()}
+              </Text>
+              <Text style={styles.profileEmail} numberOfLines={1}>
+                {isParent ? parentProfile?.email ?? '' : athlete?.email ?? ''}
+              </Text>
+              {!isParent && !editingProfile && bodyLine ? (
+                <Text style={styles.profileBody}>{bodyLine}</Text>
+              ) : null}
+            </View>
+            {!isParent && athlete && (
+              <TouchableOpacity
+                onPress={() => {
+                  if (editingProfile) {
+                    populateFormFields(athlete);
+                    setProfileError('');
+                    setProfileSuccess('');
+                  }
+                  setEditingProfile(!editingProfile);
+                }}
+                style={[styles.editButton, editingProfile && styles.editButtonOn]}
+              >
+                <Ionicons
+                  name={editingProfile ? 'close' : 'pencil'}
+                  size={15}
+                  color={editingProfile ? STEEL.text : STEEL.sub}
+                />
+              </TouchableOpacity>
+            )}
+          </View>
 
-            {/* Athlete-only edit/display block. Parents don't have an athletes
-                row so we skip this entirely — they see the name + linked
-                athletes section below instead. */}
-            {!isParent && athlete && (editingProfile ? (
-              <View style={styles.form}>
-                {/* Name Fields */}
-                <View style={styles.formRow}>
-                  <View style={styles.formFieldHalf}>
-                    <Text style={styles.formLabel}>First Name *</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      value={firstName}
-                      onChangeText={setFirstName}
-                      placeholder="First name"
-                      placeholderTextColor={COLORS.gray500}
-                    />
-                  </View>
-                  <View style={styles.formFieldHalf}>
-                    <Text style={styles.formLabel}>Last Name *</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      value={lastName}
-                      onChangeText={setLastName}
-                      placeholder="Last name"
-                      placeholderTextColor={COLORS.gray500}
-                    />
-                  </View>
-                </View>
-
-                {/* Phone */}
-                <View style={styles.formField}>
-                  <Text style={styles.formLabel}>
-                    <Ionicons name="call-outline" size={14} color={COLORS.gray400} /> Phone Number
-                  </Text>
+          {/* Athlete-only edit/display block. Parents don't have an athletes
+              row so we skip this entirely — they see the name + linked
+              athletes section below instead. */}
+          {!isParent && athlete && (editingProfile ? (
+            <View style={[styles.form, { marginTop: 18 }]}>
+              {/* Name Fields */}
+              <View style={styles.formRow}>
+                <View style={styles.formFieldHalf}>
+                  <Text style={styles.formLabel}>FIRST NAME *</Text>
                   <TextInput
                     style={styles.formInput}
-                    value={phone}
-                    onChangeText={setPhone}
-                    placeholder="(555) 123-4567"
-                    placeholderTextColor={COLORS.gray500}
-                    keyboardType="phone-pad"
+                    value={firstName}
+                    onChangeText={setFirstName}
+                    placeholder="First name"
+                    placeholderTextColor={STEEL.past}
                   />
                 </View>
-
-                {/* Date of Birth */}
-                <View style={styles.formField}>
-                  <Text style={styles.formLabel}>
-                    <Ionicons name="calendar-outline" size={14} color={COLORS.gray400} /> Date of Birth
-                  </Text>
+                <View style={styles.formFieldHalf}>
+                  <Text style={styles.formLabel}>LAST NAME *</Text>
                   <TextInput
                     style={styles.formInput}
-                    value={dateOfBirth}
-                    onChangeText={setDateOfBirth}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={COLORS.gray500}
+                    value={lastName}
+                    onChangeText={setLastName}
+                    placeholder="Last name"
+                    placeholderTextColor={STEEL.past}
                   />
-                </View>
-
-                {/* Positions */}
-                <View style={styles.formRow}>
-                  <View style={styles.formFieldHalf}>
-                    <Text style={styles.formLabel}>Primary Position</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      value={primaryPosition}
-                      onChangeText={setPrimaryPosition}
-                      placeholder="e.g., Pitcher"
-                      placeholderTextColor={COLORS.gray500}
-                    />
-                  </View>
-                  <View style={styles.formFieldHalf}>
-                    <Text style={styles.formLabel}>Secondary Position</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      value={secondaryPosition}
-                      onChangeText={setSecondaryPosition}
-                      placeholder="e.g., Outfield"
-                      placeholderTextColor={COLORS.gray500}
-                    />
-                  </View>
-                </View>
-
-                {/* Grad Year */}
-                <View style={styles.formField}>
-                  <Text style={styles.formLabel}>Graduation Year</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    value={gradYear}
-                    onChangeText={setGradYear}
-                    placeholder="e.g., 2025"
-                    placeholderTextColor={COLORS.gray500}
-                    keyboardType="number-pad"
-                  />
-                </View>
-
-                {/* Physical Stats — required for Pulse workload math.
-                    Stored as integer height_inches + numeric weight_lbs in
-                    Supabase; the byte-exact decoder reads these directly. */}
-                <View style={styles.formRow}>
-                  <View style={styles.formFieldHalf}>
-                    <Text style={styles.formLabel}>Height (ft)</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      value={heightFeet}
-                      onChangeText={(t) => setHeightFeet(t.replace(/[^0-9]/g, ''))}
-                      placeholder="e.g., 6"
-                      placeholderTextColor={COLORS.gray500}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                    />
-                  </View>
-                  <View style={styles.formFieldHalf}>
-                    <Text style={styles.formLabel}>Height (in)</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      value={heightInches}
-                      onChangeText={(t) => setHeightInches(t.replace(/[^0-9]/g, ''))}
-                      placeholder="e.g., 2"
-                      placeholderTextColor={COLORS.gray500}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.formField}>
-                  <Text style={styles.formLabel}>Weight (lbs)</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    value={weightLbs}
-                    onChangeText={(t) => setWeightLbs(t.replace(/[^0-9.]/g, ''))}
-                    placeholder="e.g., 185"
-                    placeholderTextColor={COLORS.gray500}
-                    keyboardType="decimal-pad"
-                    maxLength={6}
-                  />
-                </View>
-
-                {profileError ? (
-                  <View style={styles.errorContainer}>
-                    <Text style={styles.errorText}>{profileError}</Text>
-                  </View>
-                ) : null}
-
-                {profileSuccess ? (
-                  <View style={styles.successContainer}>
-                    <Text style={styles.successText}>{profileSuccess}</Text>
-                  </View>
-                ) : null}
-
-                <View style={styles.formButtons}>
-                  <TouchableOpacity
-                    style={styles.cancelButton}
-                    onPress={() => {
-                      populateFormFields(athlete);
-                      setEditingProfile(false);
-                      setProfileError('');
-                      setProfileSuccess('');
-                    }}
-                  >
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-                    onPress={handleProfileUpdate}
-                    disabled={saving}
-                  >
-                    <Text style={styles.saveButtonText}>
-                      {saving ? 'Saving...' : 'Save Changes'}
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               </View>
-            ) : (
+
+              {/* Phone */}
+              <View style={styles.formField}>
+                <Text style={styles.formLabel}>PHONE NUMBER</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={phone}
+                  onChangeText={setPhone}
+                  placeholder="(555) 123-4567"
+                  placeholderTextColor={STEEL.past}
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              {/* Date of Birth */}
+              <View style={styles.formField}>
+                <Text style={styles.formLabel}>DATE OF BIRTH</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={dateOfBirth}
+                  onChangeText={setDateOfBirth}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={STEEL.past}
+                />
+              </View>
+
+              {/* Positions */}
+              <View style={styles.formRow}>
+                <View style={styles.formFieldHalf}>
+                  <Text style={styles.formLabel}>PRIMARY POSITION</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    value={primaryPosition}
+                    onChangeText={setPrimaryPosition}
+                    placeholder="e.g., Pitcher"
+                    placeholderTextColor={STEEL.past}
+                  />
+                </View>
+                <View style={styles.formFieldHalf}>
+                  <Text style={styles.formLabel}>SECONDARY POSITION</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    value={secondaryPosition}
+                    onChangeText={setSecondaryPosition}
+                    placeholder="e.g., Outfield"
+                    placeholderTextColor={STEEL.past}
+                  />
+                </View>
+              </View>
+
+              {/* Grad Year */}
+              <View style={styles.formField}>
+                <Text style={styles.formLabel}>GRADUATION YEAR</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={gradYear}
+                  onChangeText={setGradYear}
+                  placeholder="e.g., 2025"
+                  placeholderTextColor={STEEL.past}
+                  keyboardType="number-pad"
+                />
+              </View>
+
+              {/* Physical Stats — required for Pulse workload math.
+                  Stored as integer height_inches + numeric weight_lbs in
+                  Supabase; the byte-exact decoder reads these directly. */}
+              <View style={styles.formRow}>
+                <View style={styles.formFieldHalf}>
+                  <Text style={styles.formLabel}>HEIGHT (FT)</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    value={heightFeet}
+                    onChangeText={(t) => setHeightFeet(t.replace(/[^0-9]/g, ''))}
+                    placeholder="e.g., 6"
+                    placeholderTextColor={STEEL.past}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                  />
+                </View>
+                <View style={styles.formFieldHalf}>
+                  <Text style={styles.formLabel}>HEIGHT (IN)</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    value={heightInches}
+                    onChangeText={(t) => setHeightInches(t.replace(/[^0-9]/g, ''))}
+                    placeholder="e.g., 2"
+                    placeholderTextColor={STEEL.past}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.formField}>
+                <Text style={styles.formLabel}>WEIGHT (LBS)</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={weightLbs}
+                  onChangeText={(t) => setWeightLbs(t.replace(/[^0-9.]/g, ''))}
+                  placeholder="e.g., 185"
+                  placeholderTextColor={STEEL.past}
+                  keyboardType="decimal-pad"
+                  maxLength={6}
+                />
+              </View>
+
+              {profileError ? (
+                <View style={styles.errorContainer}>
+                  <Text style={styles.errorText}>{profileError}</Text>
+                </View>
+              ) : null}
+
+              {profileSuccess ? (
+                <View style={styles.successContainer}>
+                  <Text style={styles.successText}>{profileSuccess}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.formButtons}>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => {
+                    populateFormFields(athlete);
+                    setEditingProfile(false);
+                    setProfileError('');
+                    setProfileSuccess('');
+                  }}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+                  onPress={handleProfileUpdate}
+                  disabled={saving}
+                >
+                  <Text style={styles.saveButtonText}>
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            (athlete.phone ||
+              athlete.date_of_birth ||
+              athlete.primary_position ||
+              athlete.secondary_position ||
+              athlete.grad_year) ? (
               <View style={styles.profileDetails}>
                 {athlete.phone && (
                   <View style={styles.detailRow}>
-                    <Ionicons name="call-outline" size={16} color={COLORS.gray400} />
+                    <Ionicons name="call-outline" size={14} color={STEEL.mute} />
                     <Text style={styles.detailText}>{athlete.phone}</Text>
                   </View>
                 )}
                 {athlete.date_of_birth && (
                   <View style={styles.detailRow}>
-                    <Ionicons name="calendar-outline" size={16} color={COLORS.gray400} />
+                    <Ionicons name="calendar-outline" size={14} color={STEEL.mute} />
                     <Text style={styles.detailText}>{formatDate(athlete.date_of_birth)}</Text>
                   </View>
                 )}
                 {(athlete.primary_position || athlete.secondary_position) && (
                   <View style={styles.detailRow}>
-                    <Ionicons name="person-outline" size={16} color={COLORS.gray400} />
+                    <Ionicons name="person-outline" size={14} color={STEEL.mute} />
                     <Text style={styles.detailText}>
                       {[athlete.primary_position, athlete.secondary_position].filter(Boolean).join(', ')}
                     </Text>
@@ -788,47 +789,26 @@ export default function ProfileScreen({ navigation, route }: any) {
                 )}
                 {athlete.grad_year && (
                   <View style={styles.detailRow}>
-                    <Ionicons name="school-outline" size={16} color={COLORS.gray400} />
+                    <Ionicons name="school-outline" size={14} color={STEEL.mute} />
                     <Text style={styles.detailText}>Class of {athlete.grad_year}</Text>
                   </View>
                 )}
-                {(athlete.height_inches != null || athlete.weight_lbs != null) && (
-                  <View style={styles.detailRow}>
-                    <MaterialCommunityIcons name="human-male-height" size={16} color={COLORS.gray400} />
-                    <Text style={styles.detailText}>
-                      {[
-                        athlete.height_inches != null && athlete.height_inches > 0
-                          ? `${Math.floor(athlete.height_inches / 12)}'${athlete.height_inches % 12}"`
-                          : null,
-                        athlete.weight_lbs != null && athlete.weight_lbs > 0
-                          ? `${athlete.weight_lbs} lbs`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </Text>
-                  </View>
-                )}
               </View>
-            ))}
-          </View>
+            ) : null
+          ))}
 
           {/* Play Level Section — athlete-only */}
           {!isParent && athlete && (
-            <View style={styles.card}>
-              <View style={styles.cardSectionHeader}>
-                <Ionicons name="trending-up" size={20} color={COLORS.primary} />
-                <Text style={styles.cardSectionTitle}>Play Level</Text>
-              </View>
-
+            <Section title="PLAY LEVEL" right="Sets your comparison group" style={{ marginTop: 4 }}>
               <TouchableOpacity
                 style={styles.playLevelSelector}
                 onPress={() => setShowPlayLevelPicker(true)}
               >
+                <Text style={styles.pickerLabel}>LEVEL</Text>
                 <Text style={playLevel ? styles.playLevelText : styles.playLevelPlaceholder}>
                   {playLevel || 'Select play level'}
                 </Text>
-                <Ionicons name="chevron-down" size={20} color={COLORS.gray400} />
+                <Ionicons name="chevron-down" size={16} color={STEEL.mute} style={{ marginLeft: 'auto' }} />
               </TouchableOpacity>
 
               {playLevel && (
@@ -836,76 +816,77 @@ export default function ProfileScreen({ navigation, route }: any) {
                   Current: <Text style={styles.playLevelHighlight}>{playLevel}</Text>
                 </Text>
               )}
-            </View>
+            </Section>
           )}
 
-          {/* Billing & Payments Section */}
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => navigation.navigate('Billing')}
-          >
-            <View style={styles.cardSectionHeader}>
-              <Ionicons name="card" size={20} color={COLORS.purple500} />
-              <Text style={styles.cardSectionTitle}>Billing & Payments</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={COLORS.gray400}
-                style={{ marginLeft: 'auto' }}
-              />
-            </View>
-            <Text style={styles.billingDescription}>
-              Manage payment methods and view transaction history
-            </Text>
-          </TouchableOpacity>
-
-          {/* Waivers Section */}
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => navigation.navigate('Waivers')}
-          >
-            <View style={styles.cardSectionHeader}>
-              <Ionicons name="document-text" size={20} color={COLORS.yellow500} />
-              <Text style={styles.cardSectionTitle}>Waivers</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={COLORS.gray400}
-                style={{ marginLeft: 'auto' }}
-              />
-            </View>
-            <Text style={styles.billingDescription}>
-              View and sign required waivers
-            </Text>
-          </TouchableOpacity>
-
-          {/* Change Password Section */}
-          <View style={styles.card}>
+          {/* Account — billing, waivers, password */}
+          <Section title="ACCOUNT" style={isParent || !athlete ? { marginTop: 4 } : undefined}>
+            {/* Billing & Payments */}
             <TouchableOpacity
-              style={styles.cardSectionHeader}
+              style={[styles.listRow, styles.listRowFirst]}
+              onPress={() => navigation.navigate('Billing')}
+            >
+              <View style={styles.iconCircle}>
+                <Ionicons name="card-outline" size={16} color={ICE} />
+              </View>
+              <View style={styles.listRowMid}>
+                <Text style={styles.listRowTitle}>Billing & Payments</Text>
+                <Text style={styles.listRowSub} numberOfLines={1}>
+                  Manage payment methods and view transaction history
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={STEEL.past} />
+            </TouchableOpacity>
+
+            {/* Waivers */}
+            <TouchableOpacity
+              style={styles.listRow}
+              onPress={() => navigation.navigate('Waivers')}
+            >
+              <View style={styles.iconCircle}>
+                <Ionicons name="create-outline" size={16} color={ICE} />
+              </View>
+              <View style={styles.listRowMid}>
+                <Text style={styles.listRowTitle}>Waivers</Text>
+                <Text style={styles.listRowSub} numberOfLines={1}>
+                  View and sign required waivers
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={STEEL.past} />
+            </TouchableOpacity>
+
+            {/* Change Password */}
+            <TouchableOpacity
+              style={styles.listRow}
               onPress={() => setShowPasswordSection(!showPasswordSection)}
             >
-              <Ionicons name="lock-closed" size={20} color={COLORS.primary} />
-              <Text style={styles.cardSectionTitle}>Change Password</Text>
+              <View style={styles.iconCircle}>
+                <Ionicons name="lock-closed-outline" size={16} color={ICE} />
+              </View>
+              <View style={styles.listRowMid}>
+                <Text style={styles.listRowTitle}>Change Password</Text>
+                <Text style={styles.listRowSub} numberOfLines={1}>
+                  Update your sign-in password
+                </Text>
+              </View>
               <Ionicons
                 name={showPasswordSection ? 'chevron-up' : 'chevron-down'}
-                size={20}
-                color={COLORS.gray400}
-                style={{ marginLeft: 'auto' }}
+                size={18}
+                color={STEEL.past}
               />
             </TouchableOpacity>
 
             {showPasswordSection && (
-              <View style={styles.form}>
+              <View style={[styles.form, { marginTop: 6 }]}>
                 <View style={styles.formField}>
-                  <Text style={styles.formLabel}>Current Password</Text>
+                  <Text style={styles.formLabel}>CURRENT PASSWORD</Text>
                   <View style={styles.passwordInputContainer}>
                     <TextInput
                       style={styles.passwordInput}
                       value={currentPassword}
                       onChangeText={setCurrentPassword}
                       placeholder="Enter current password"
-                      placeholderTextColor={COLORS.gray500}
+                      placeholderTextColor={STEEL.past}
                       secureTextEntry={!showCurrentPassword}
                     />
                     <TouchableOpacity
@@ -914,22 +895,22 @@ export default function ProfileScreen({ navigation, route }: any) {
                     >
                       <Ionicons
                         name={showCurrentPassword ? 'eye-off' : 'eye'}
-                        size={20}
-                        color={COLORS.gray400}
+                        size={18}
+                        color={STEEL.mute}
                       />
                     </TouchableOpacity>
                   </View>
                 </View>
 
                 <View style={styles.formField}>
-                  <Text style={styles.formLabel}>New Password</Text>
+                  <Text style={styles.formLabel}>NEW PASSWORD</Text>
                   <View style={styles.passwordInputContainer}>
                     <TextInput
                       style={styles.passwordInput}
                       value={newPassword}
                       onChangeText={setNewPassword}
                       placeholder="Enter new password (min 8 characters)"
-                      placeholderTextColor={COLORS.gray500}
+                      placeholderTextColor={STEEL.past}
                       secureTextEntry={!showNewPassword}
                     />
                     <TouchableOpacity
@@ -938,21 +919,21 @@ export default function ProfileScreen({ navigation, route }: any) {
                     >
                       <Ionicons
                         name={showNewPassword ? 'eye-off' : 'eye'}
-                        size={20}
-                        color={COLORS.gray400}
+                        size={18}
+                        color={STEEL.mute}
                       />
                     </TouchableOpacity>
                   </View>
                 </View>
 
                 <View style={styles.formField}>
-                  <Text style={styles.formLabel}>Confirm New Password</Text>
+                  <Text style={styles.formLabel}>CONFIRM PASSWORD</Text>
                   <TextInput
                     style={styles.formInput}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     placeholder="Confirm new password"
-                    placeholderTextColor={COLORS.gray500}
+                    placeholderTextColor={STEEL.past}
                     secureTextEntry
                   />
                 </View>
@@ -970,7 +951,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                 ) : null}
 
                 <TouchableOpacity
-                  style={[styles.saveButton, { marginTop: 12 }, saving && styles.saveButtonDisabled]}
+                  style={[styles.saveButton, styles.updatePasswordButton, saving && styles.saveButtonDisabled]}
                   onPress={handlePasswordChange}
                   disabled={saving}
                 >
@@ -980,93 +961,78 @@ export default function ProfileScreen({ navigation, route }: any) {
                 </TouchableOpacity>
               </View>
             )}
-          </View>
+          </Section>
 
           {/* Linked Accounts Section (Parents Only) */}
           {isParent && linkedAthletes.length > 0 && (
-            <View style={styles.card}>
-              <View style={styles.cardSectionHeader}>
-                <Ionicons name="people" size={20} color={COLORS.primary} />
-                <Text style={styles.cardSectionTitle}>Linked Athletes</Text>
-              </View>
-
-              <View style={styles.linkedAthletesList}>
-                {linkedAthletes.map((linkedAthlete) => (
-                  <View key={linkedAthlete.id} style={styles.linkedAthleteCard}>
-                    <View
-                      style={[styles.linkedAthleteAvatar, { backgroundColor: linkedAthlete.color }]}
-                    >
-                      <Text style={styles.linkedAthleteAvatarText}>
-                        {linkedAthlete.first_name?.[0]}{linkedAthlete.last_name?.[0]}
-                      </Text>
-                    </View>
-                    <View style={styles.linkedAthleteInfo}>
-                      <Text style={styles.linkedAthleteName}>
-                        {linkedAthlete.first_name} {linkedAthlete.last_name}
-                      </Text>
-                      <Text style={styles.linkedAthleteEmail}>{linkedAthlete.email}</Text>
-                      {linkedAthlete.date_of_birth && (
-                        <Text style={styles.linkedAthleteAge}>
-                          {calculateAge(linkedAthlete.date_of_birth)}
-                        </Text>
-                      )}
-                    </View>
-                    <View
-                      style={[styles.colorIndicator, { backgroundColor: linkedAthlete.color }]}
-                    />
+            <Section title="LINKED ATHLETES" right={`${linkedAthletes.length}`}>
+              {linkedAthletes.map((linkedAthlete, i) => (
+                <View
+                  key={linkedAthlete.id}
+                  style={[styles.listRow, i === 0 && styles.listRowFirst]}
+                >
+                  <View style={styles.linkedAvatar}>
+                    <Text style={styles.linkedAvatarText}>
+                      {linkedAthlete.first_name?.[0]}{linkedAthlete.last_name?.[0]}
+                    </Text>
                   </View>
-                ))}
-              </View>
-
-              <View style={styles.linkedAccountsInfo}>
-                <Text style={styles.linkedAccountsInfoText}>
-                  Color indicators are used on the calendar for easy identification.
-                </Text>
-              </View>
-            </View>
+                  <View style={styles.listRowMid}>
+                    <Text style={styles.listRowTitle} numberOfLines={1}>
+                      {linkedAthlete.first_name} {linkedAthlete.last_name}
+                    </Text>
+                    <Text style={styles.listRowSub} numberOfLines={1}>
+                      {[
+                        linkedAthlete.date_of_birth ? calculateAge(linkedAthlete.date_of_birth) : null,
+                        linkedAthlete.email,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                  <View
+                    style={[styles.colorIndicator, { backgroundColor: linkedAthlete.color }]}
+                  />
+                </View>
+              ))}
+              <Text style={styles.linkedAccountsInfoText}>
+                Color indicators are used on the calendar for easy identification.
+              </Text>
+            </Section>
           )}
 
           {/* Linked Guardians Section (Athletes Only) */}
           {!isParent && linkedGuardians.length > 0 && (
-            <View style={styles.card}>
-              <View style={styles.cardSectionHeader}>
-                <Ionicons name="people" size={20} color={COLORS.primary} />
-                <Text style={styles.cardSectionTitle}>Linked Accounts</Text>
-              </View>
-
-              <View style={styles.linkedAthletesList}>
-                {linkedGuardians.map((guardian) => (
-                  <View key={guardian.id} style={styles.linkedAthleteCard}>
-                    <View
-                      style={[styles.linkedAthleteAvatar, { backgroundColor: guardian.color }]}
-                    >
-                      <Text style={styles.linkedAthleteAvatarText}>
-                        {guardian.first_name?.[0]}{guardian.last_name?.[0]}
-                      </Text>
-                    </View>
-                    <View style={styles.linkedAthleteInfo}>
-                      <Text style={styles.linkedAthleteName}>
-                        {guardian.first_name} {guardian.last_name}
-                      </Text>
-                      <Text style={styles.linkedAthleteEmail}>{guardian.email}</Text>
-                      <Text style={styles.linkedAthleteAge}>Parent/Guardian</Text>
-                    </View>
-                    <View
-                      style={[styles.colorIndicator, { backgroundColor: guardian.color }]}
-                    />
+            <Section title="LINKED GUARDIANS" right={`${linkedGuardians.length}`}>
+              {linkedGuardians.map((guardian, i) => (
+                <View
+                  key={guardian.id}
+                  style={[styles.listRow, i === 0 && styles.listRowFirst]}
+                >
+                  <View style={styles.linkedAvatar}>
+                    <Text style={styles.linkedAvatarText}>
+                      {guardian.first_name?.[0]}{guardian.last_name?.[0]}
+                    </Text>
                   </View>
-                ))}
-              </View>
-
-              <View style={styles.linkedAccountsInfo}>
-                <Text style={styles.linkedAccountsInfoText}>
-                  These accounts have access to view your profile and data.
-                </Text>
-              </View>
-            </View>
+                  <View style={styles.listRowMid}>
+                    <Text style={styles.listRowTitle} numberOfLines={1}>
+                      {guardian.first_name} {guardian.last_name}
+                    </Text>
+                    <Text style={styles.listRowSub} numberOfLines={1}>
+                      Parent/Guardian · {guardian.email}
+                    </Text>
+                  </View>
+                  <View
+                    style={[styles.colorIndicator, { backgroundColor: guardian.color }]}
+                  />
+                </View>
+              ))}
+              <Text style={styles.linkedAccountsInfoText}>
+                These accounts have access to view your profile and data.
+              </Text>
+            </Section>
           )}
 
-          {/* Logout Button */}
+          {/* Logout Button — outlined red stroke, no fill */}
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={() => {
@@ -1087,7 +1053,7 @@ export default function ProfileScreen({ navigation, route }: any) {
               );
             }}
           >
-            <Ionicons name="log-out-outline" size={20} color={COLORS.red500} />
+            <Ionicons name="log-out-outline" size={18} color={STEEL.bad} />
             <Text style={styles.logoutButtonText}>Sign Out</Text>
           </TouchableOpacity>
 
@@ -1107,12 +1073,13 @@ export default function ProfileScreen({ navigation, route }: any) {
             onPress={() => setShowPlayLevelPicker(false)}
           >
             <View style={styles.pickerModal}>
-              <Text style={styles.pickerTitle}>Select Play Level</Text>
-              {PLAY_LEVELS.map((level) => (
+              <Text style={styles.pickerTitle}>SELECT PLAY LEVEL</Text>
+              {PLAY_LEVELS.map((level, i) => (
                 <TouchableOpacity
                   key={level}
                   style={[
                     styles.pickerOption,
+                    i > 0 && styles.pickerOptionRule,
                     playLevel === level && styles.pickerOptionSelected,
                   ]}
                   onPress={() => handlePlayLevelSelect(level)}
@@ -1126,7 +1093,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                     {level}
                   </Text>
                   {playLevel === level && (
-                    <Ionicons name="checkmark" size={20} color={COLORS.primary} />
+                    <Ionicons name="checkmark" size={18} color={ICE} />
                   )}
                 </TouchableOpacity>
               ))}
@@ -1144,7 +1111,7 @@ export default function ProfileScreen({ navigation, route }: any) {
           <View style={styles.modalOverlay}>
             <View style={styles.warningModal}>
               <View style={styles.warningHeader}>
-                <Ionicons name="warning" size={24} color={COLORS.yellow500} />
+                <Ionicons name="warning-outline" size={20} color={STEEL.warn} />
                 <Text style={styles.warningTitle}>Force Profile Warning</Text>
               </View>
               <Text style={styles.warningText}>
@@ -1174,11 +1141,11 @@ export default function ProfileScreen({ navigation, route }: any) {
         </Modal>
       </KeyboardAvoidingView>
 
-      {/* FAB Back Button */}
+      {/* FAB Back Button — solid ice, no gradient */}
       <TouchableOpacity style={styles.fab} onPress={() => navigation.goBack()}>
-        <LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.fabGradient}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.black} />
-        </LinearGradient>
+        <View style={styles.fabInner}>
+          <Ionicons name="chevron-back" size={24} color="#000" />
+        </View>
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -1187,7 +1154,7 @@ export default function ProfileScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.black,
+    backgroundColor: STEEL.bg,
   },
   loadingContainer: {
     flex: 1,
@@ -1195,7 +1162,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: COLORS.gray400,
+    color: STEEL.sub,
     fontSize: 14,
     marginTop: 16,
   },
@@ -1203,100 +1170,81 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: STEEL.hair,
   },
   backButtonText: {
-    color: COLORS.white,
+    color: STEEL.text,
     fontSize: 14,
+    fontWeight: '700',
   },
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-  },
-  headerBackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 12,
-  },
-  headerBackText: {
-    color: COLORS.gray400,
-    fontSize: 14,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: COLORS.white,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: COLORS.gray400,
-    marginTop: 4,
-  },
+  headerBleed: { marginHorizontal: -16 },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    gap: 16,
+    paddingHorizontal: 16,
   },
-  card: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    padding: 16,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  profileHeader: {
+
+  // Identity
+  identityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1,
+    gap: 14,
+    marginTop: 16,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 1.5,
+    borderColor: 'rgba(155,221,255,0.55)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: COLORS.black,
+    fontSize: 19,
+    fontWeight: '800',
+    color: ICE,
   },
   profileInfo: {
     flex: 1,
+    minWidth: 0,
   },
   profileName: {
     fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.white,
+    fontWeight: '800',
+    color: STEEL.text,
   },
   profileEmail: {
-    fontSize: 14,
-    color: COLORS.gray400,
+    fontSize: 13,
+    color: STEEL.mute,
     marginTop: 2,
   },
+  profileBody: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: STEEL.sub,
+    marginTop: 4,
+  },
   editButton: {
-    padding: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 8,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.rule,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButtonOn: {
+    backgroundColor: CHIP_ON,
+    borderColor: CHIP_ON_BORDER,
   },
   profileDetails: {
-    gap: 12,
+    gap: 8,
+    marginTop: 14,
   },
   detailRow: {
     flexDirection: 'row',
@@ -1304,9 +1252,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   detailText: {
-    fontSize: 14,
-    color: COLORS.gray300,
+    fontSize: 13,
+    color: STEEL.sub,
   },
+
+  // Forms
   form: {
     gap: 12,
   },
@@ -1322,210 +1272,222 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   formLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: COLORS.gray400,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    color: STEEL.mute,
   },
   formInput: {
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: STEEL.rule,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: COLORS.white,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 15,
+    color: STEEL.text,
   },
   passwordInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: STEEL.rule,
     borderRadius: 12,
+    height: 44,
   },
   passwordInput: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: COLORS.white,
+    paddingHorizontal: 12,
+    height: '100%',
+    fontSize: 15,
+    color: STEEL.text,
   },
   passwordToggle: {
-    padding: 12,
+    paddingHorizontal: 12,
+    height: '100%',
+    justifyContent: 'center',
   },
   formButtons: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 8,
+    marginTop: 4,
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '700',
+    color: STEEL.text,
   },
   saveButton: {
     flex: 1,
-    paddingVertical: 14,
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
+    height: 44,
+    backgroundColor: ICE,
+    borderRadius: 22,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  updatePasswordButton: {
+    flex: 0,
+    marginTop: 4,
   },
   saveButtonDisabled: {
     opacity: 0.5,
   },
   saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.black,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#000',
   },
   errorContainer: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: '#ef4444',
+    borderColor: STEEL.bad,
     borderRadius: 12,
     padding: 12,
   },
   errorText: {
-    fontSize: 14,
-    color: COLORS.red500,
+    fontSize: 13,
+    color: STEEL.bad,
   },
   successContainer: {
-    backgroundColor: 'rgba(34,197,94,0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(34,197,94,0.2)',
+    borderColor: 'rgba(52,211,153,0.45)',
     borderRadius: 12,
     padding: 12,
   },
   successText: {
-    fontSize: 14,
-    color: COLORS.green500,
+    fontSize: 13,
+    color: STEEL.good,
   },
-  cardSectionHeader: {
+
+  // Play level
+  playLevelSelector: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
-  },
-  cardSectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.white,
-  },
-  billingDescription: {
-    fontSize: 13,
-    color: COLORS.gray400,
-    marginTop: 4,
-  },
-  playLevelSelector: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    height: 46,
+    backgroundColor: STEEL.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: STEEL.rule,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+  },
+  pickerLabel: {
+    color: STEEL.mute,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
   playLevelText: {
-    fontSize: 16,
-    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
+    color: STEEL.text,
   },
   playLevelPlaceholder: {
-    fontSize: 16,
-    color: COLORS.gray500,
+    fontSize: 14,
+    color: STEEL.past,
   },
   playLevelHint: {
-    fontSize: 12,
-    color: COLORS.gray400,
+    fontSize: 11.5,
+    color: STEEL.mute,
     marginTop: 8,
   },
   playLevelHighlight: {
-    color: COLORS.primary,
-    fontWeight: '500',
+    color: ICE,
+    fontWeight: '700',
   },
-  linkedAthletesList: {
-    gap: 12,
-  },
-  linkedAthleteCard: {
+
+  // List rows (ice icon circle · title · sub · chevron)
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 12,
-    padding: 12,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
   },
-  linkedAthleteAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
+  listRowFirst: {
+    borderTopWidth: 0,
+    paddingTop: 0,
+  },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  linkedAthleteAvatarText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: COLORS.black,
-  },
-  linkedAthleteInfo: {
+  listRowMid: {
     flex: 1,
+    minWidth: 0,
   },
-  linkedAthleteName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.white,
+  listRowTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: STEEL.text,
   },
-  linkedAthleteEmail: {
-    fontSize: 13,
-    color: COLORS.gray400,
-    marginTop: 2,
-  },
-  linkedAthleteAge: {
+  listRowSub: {
     fontSize: 12,
-    color: COLORS.gray500,
+    color: STEEL.mute,
     marginTop: 2,
+  },
+  linkedAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: CHIP_ON,
+    borderWidth: 1,
+    borderColor: CHIP_ON_BORDER,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkedAvatarText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: ICE,
   },
   colorIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  linkedAccountsInfo: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   linkedAccountsInfoText: {
-    fontSize: 12,
-    color: COLORS.gray500,
+    fontSize: 11,
+    fontWeight: '600',
+    color: STEEL.mute,
+    marginTop: 10,
   },
+
+  // Sign out — outlined red stroke
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1,
-    borderColor: '#ef4444',
+    borderColor: STEEL.bad,
+    marginTop: 12,
   },
   logoutButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.red500,
+    fontSize: 15,
+    fontWeight: '800',
+    color: STEEL.bad,
   },
+
+  // Modals
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.8)',
@@ -1534,45 +1496,52 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   pickerModal: {
-    backgroundColor: COLORS.black,
+    backgroundColor: STEEL.card,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
     width: '100%',
     maxWidth: 320,
     padding: 16,
   },
   pickerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.white,
-    marginBottom: 16,
+    color: '#e5e7eb',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 2,
+    marginBottom: 10,
     textAlign: 'center',
   },
   pickerOption: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 12,
     borderRadius: 12,
   },
+  pickerOptionRule: {
+    borderTopWidth: 1,
+    borderTopColor: STEEL.rule,
+  },
   pickerOptionSelected: {
-    backgroundColor: 'rgba(155,221,255,0.1)',
+    backgroundColor: CHIP_ON,
+    borderTopColor: 'transparent',
   },
   pickerOptionText: {
-    fontSize: 16,
-    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '600',
+    color: STEEL.text,
   },
   pickerOptionTextSelected: {
-    color: COLORS.primary,
-    fontWeight: '600',
+    color: ICE,
+    fontWeight: '800',
   },
   warningModal: {
-    backgroundColor: COLORS.black,
+    backgroundColor: STEEL.card,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
     width: '100%',
     maxWidth: 360,
     padding: 20,
@@ -1584,13 +1553,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   warningTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: COLORS.yellow500,
+    fontSize: 17,
+    fontWeight: '800',
+    color: STEEL.text,
   },
   warningText: {
-    fontSize: 14,
-    color: COLORS.gray400,
+    fontSize: 13.5,
+    color: STEEL.sub,
     lineHeight: 20,
     marginBottom: 20,
   },
@@ -1600,29 +1569,30 @@ const styles = StyleSheet.create({
   },
   warningCancelButton: {
     flex: 1,
-    paddingVertical: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: STEEL.hair,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   warningCancelButtonText: {
     fontSize: 14,
-    fontWeight: '500',
-    color: COLORS.white,
+    fontWeight: '700',
+    color: STEEL.text,
   },
   warningConfirmButton: {
     flex: 1,
-    paddingVertical: 12,
-    backgroundColor: COLORS.yellow500,
-    borderRadius: 12,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: ICE,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   warningConfirmButtonText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.black,
+    fontWeight: '800',
+    color: '#000',
   },
   fab: {
     position: 'absolute',
@@ -1631,16 +1601,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
   },
-  fabGradient: {
+  fabInner: {
     width: '100%',
     height: '100%',
     borderRadius: 28,
+    backgroundColor: ICE,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -13,7 +13,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { STEEL, Segmented } from '../components/hitting/steel';
 // Reanimated drives the accordion — LayoutAnimation is a no-op on the new architecture.
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -1715,9 +1715,12 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
     };
     const panelIsRemote = disciplinesForPlan(panelPlan as any).includes('Remote');
 
+    // Steel: the accent is a stroke/text colour only (warm never fills). The CTA
+    // is always solid ice with black text.
     const accent = panelIsRemote ? '#F5A96B' : '#9BDDFF';
-    const accentDeep = panelIsRemote ? '#e08a45' : '#7BC5F0';
-    const onAccent = panelIsRemote ? '#1b0f05' : '#06141c';
+    const accentLine = panelIsRemote ? 'rgba(245,169,107,0.5)' : 'rgba(155,221,255,0.5)';
+    const ctaFill = '#9BDDFF';
+    const onAccent = '#000000';
     const { terms, cheapest } = buildTermOptions(panelPlan as any);
     const selectedTermId =
       panelPlan.id in selectedTermByPlan
@@ -1799,16 +1802,11 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
           style={[styles.featuredPlan, panelIsRemote && styles.featuredPlanRemote]}
         >
           <View style={styles.featuredHead}>
-            <LinearGradient
-              colors={[accent, accentDeep]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.featuredBadge}
-            >
-              <Text style={[styles.featuredBadgeText, { color: onAccent }]}>
+            <View style={[styles.featuredBadge, { borderColor: accentLine }]}>
+              <Text style={[styles.featuredBadgeText, { color: accent }]}>
                 {isRemoteTab ? '🎥 TRAIN FROM ANYWHERE' : 'MOST POPULAR'}
               </Text>
-            </LinearGradient>
+            </View>
             <Text style={styles.featuredName}>{panelPlan.name.trim()}</Text>
             <Text style={styles.featuredWho} numberOfLines={2}>
               {panelPlan.description?.trim() || planSummaryLine(panelPlan as any)}
@@ -1817,14 +1815,9 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 
           {isRemoteTab && remoteCoach && (
             <View style={styles.coachLine}>
-              <LinearGradient
-                colors={['#F5A96B', '#d97a33']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.coachAvatar}
-              >
+              <View style={styles.coachAvatar}>
                 <Text style={styles.coachAvatarText}>{remoteCoach.initials}</Text>
-              </LinearGradient>
+              </View>
               <View>
                 <Text style={styles.coachName}>Coach {remoteCoach.name}</Text>
                 <Text style={styles.coachRole}>Your remote pitching coach</Text>
@@ -1850,7 +1843,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                 return (
                   <TouchableOpacity
                     key={term.optionId ?? 'monthly'}
-                    style={[styles.termBox, on && { borderColor: accent, backgroundColor: isRemoteTab ? 'rgba(255,255,255,0.05)' : '#0E1B22' }]}
+                    style={[styles.termBox, on && { borderColor: accent, backgroundColor: '#1b2430' }]}
                     onPress={() =>
                       setSelectedTermByPlan((prev) => ({ ...prev, [panelPlan.id]: term.optionId }))
                     }
@@ -1891,22 +1884,22 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
             disabled={featuredDisabled}
             onPress={() => openMembershipPurchase(panelPlan, selectedTerm.optionId)}
           >
-            <LinearGradient
-              colors={featuredDisabled ? ['#2A2A33', '#22222A'] : [accent, accentDeep]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.featuredCtaInner}
+            <View
+              style={[
+                styles.featuredCtaInner,
+                featuredDisabled ? styles.featuredCtaInnerDisabled : { backgroundColor: ctaFill },
+              ]}
             >
               <Text
                 style={[
                   styles.featuredCtaText,
-                  { color: featuredDisabled ? '#8A8F98' : onAccent },
+                  { color: featuredDisabled ? STEEL.mute : onAccent },
                 ]}
                 numberOfLines={1}
               >
                 {featuredActiveLabel ? featuredActiveLabel : `Start ${panelPlan.name.trim()}`}
               </Text>
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </Animated.View>
 
@@ -1939,37 +1932,14 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 
         {/* Tab Switcher */}
         <View style={styles.tabContainer}>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'memberships' && styles.tabActive]}
-            onPress={() => setActiveTab('memberships')}
-          >
-            {activeTab === 'memberships' ? (
-              <LinearGradient
-                colors={['#9BDDFF', '#B0E5FF', '#7BC5F0']}
-                style={styles.tabGradient}
-              >
-                <Text style={styles.tabTextActive}>Memberships</Text>
-              </LinearGradient>
-            ) : (
-              <Text style={styles.tabText}>Memberships</Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'packages' && styles.tabActive]}
-            onPress={() => setActiveTab('packages')}
-          >
-            {activeTab === 'packages' ? (
-              <LinearGradient
-                colors={['#9BDDFF', '#B0E5FF', '#7BC5F0']}
-                style={styles.tabGradient}
-              >
-                <Text style={styles.tabTextActive}>Packages</Text>
-              </LinearGradient>
-            ) : (
-              <Text style={styles.tabText}>Packages</Text>
-            )}
-          </TouchableOpacity>
+          <Segmented<TabType>
+            options={[
+              { key: 'memberships', label: 'Memberships' },
+              { key: 'packages', label: 'Packages' },
+            ]}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
         </View>
       </View>
 
@@ -1977,7 +1947,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, tabPad]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#1A1A1A" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9BDDFF" colors={["#9BDDFF"]} progressBackgroundColor="#0c1016" />
         }
       >
         {activeTab === 'memberships' ? (
@@ -2004,29 +1974,23 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                         // Determine card border color based on status (keep athlete color on left)
                         const cardBorderColor = isScheduledForCancel
                           ? '#ef4444'
-                          : 'rgba(255,255,255,0.1)';
+                          : 'rgba(255,255,255,0.07)';
 
-                        // Determine icon colors based on status
-                        const iconColors: [string, string] = isScheduledForCancel
-                          ? ['#EF4444', '#DC2626']
-                          : ['#9BDDFF', '#7BC5F0'];
-                        const iconTextColor = isScheduledForCancel ? '#FFF' : '#000';
+                        // Icon: steel circle; scheduled-cancel gets a red stroke (no warm fill)
+                        const iconTextColor = isScheduledForCancel ? '#EF4444' : '#9BDDFF';
 
                         return (
                           <View key={membership.id} style={[styles.activeMembershipCard, { borderLeftColor: athleteData.color, borderLeftWidth: 3, borderColor: cardBorderColor }]}>
                             {/* Header Row */}
                             <View style={styles.activeMembershipHeader}>
                               <View style={styles.activeMembershipIcon}>
-                                <LinearGradient
-                                  colors={iconColors}
-                                  style={styles.iconGradient}
-                                >
+                                <View style={[styles.iconGradient, isScheduledForCancel && styles.iconGradientCancel]}>
                                   <Ionicons
                                     name={isScheduledForCancel ? 'alert-circle' : 'checkmark-circle'}
                                     size={16}
                                     color={iconTextColor}
                                   />
-                                </LinearGradient>
+                                </View>
                               </View>
                               <View style={styles.activeMembershipInfo}>
                                 <Text style={styles.activeMembershipName} numberOfLines={1}>
@@ -2158,7 +2122,8 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                                             </Text>
                                             {hasCustomLimit && (
                                               <View style={{
-                                                backgroundColor: 'rgba(168, 85, 247, 0.2)',
+                                                borderWidth: 1,
+                                                borderColor: 'rgba(168, 85, 247, 0.5)',
                                                 paddingHorizontal: 6,
                                                 paddingVertical: 2,
                                                 borderRadius: 4,
@@ -2241,29 +2206,23 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                       // Determine card border color based on status
                       const cardBorderColor = isScheduledForCancel
                         ? '#ef4444'
-                        : 'rgba(255,255,255,0.1)';
+                        : 'rgba(255,255,255,0.07)';
 
-                      // Determine icon colors based on status
-                      const iconColors: [string, string] = isScheduledForCancel
-                        ? ['#EF4444', '#DC2626']
-                        : ['#9BDDFF', '#7BC5F0'];
-                      const iconTextColor = isScheduledForCancel ? '#FFF' : '#000';
+                      // Icon: steel circle; scheduled-cancel gets a red stroke (no warm fill)
+                      const iconTextColor = isScheduledForCancel ? '#EF4444' : '#9BDDFF';
 
                       return (
                         <View key={membership.id} style={[styles.activeMembershipCard, { borderColor: cardBorderColor }]}>
                           {/* Header Row */}
                           <View style={styles.activeMembershipHeader}>
                             <View style={styles.activeMembershipIcon}>
-                              <LinearGradient
-                                colors={iconColors}
-                                style={styles.iconGradient}
-                              >
+                              <View style={[styles.iconGradient, isScheduledForCancel && styles.iconGradientCancel]}>
                                 <Ionicons
                                   name={isScheduledForCancel ? 'alert-circle' : 'checkmark-circle'}
                                   size={16}
                                   color={iconTextColor}
                                 />
-                              </LinearGradient>
+                              </View>
                             </View>
                             <View style={styles.activeMembershipInfo}>
                               <Text style={styles.activeMembershipName} numberOfLines={1}>
@@ -2395,7 +2354,8 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                                           </Text>
                                           {hasCustomLimit && (
                                             <View style={{
-                                              backgroundColor: 'rgba(168, 85, 247, 0.2)',
+                                              borderWidth: 1,
+                                              borderColor: 'rgba(168, 85, 247, 0.5)',
                                               paddingHorizontal: 6,
                                               paddingVertical: 2,
                                               borderRadius: 4,
@@ -2480,12 +2440,9 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                             {/* Header Row */}
                             <View style={styles.activeMembershipHeader}>
                               <View style={styles.activeMembershipIcon}>
-                                <LinearGradient
-                                  colors={['#9BDDFF', '#7BC5F0']}
-                                  style={styles.iconGradient}
-                                >
-                                  <Ionicons name="checkmark-circle" size={16} color="#000" />
-                                </LinearGradient>
+                                <View style={styles.iconGradient}>
+                                  <Ionicons name="checkmark-circle" size={16} color="#9BDDFF" />
+                                </View>
                               </View>
                               <View style={styles.activeMembershipInfo}>
                                 <Text style={styles.activeMembershipName} numberOfLines={1}>
@@ -2670,12 +2627,9 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                           {/* Header Row */}
                           <View style={styles.activeMembershipHeader}>
                             <View style={styles.activeMembershipIcon}>
-                              <LinearGradient
-                                colors={['#9BDDFF', '#7BC5F0']}
-                                style={styles.iconGradient}
-                              >
-                                <Ionicons name="checkmark-circle" size={16} color="#000" />
-                              </LinearGradient>
+                              <View style={styles.iconGradient}>
+                                <Ionicons name="checkmark-circle" size={16} color="#9BDDFF" />
+                              </View>
                             </View>
                             <View style={styles.activeMembershipInfo}>
                               <Text style={styles.activeMembershipName} numberOfLines={1}>
@@ -2870,7 +2824,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
               ]}>
                 <Text style={[
                   styles.purchaseModalBadgeText,
-                  selectedItemType === 'membership' && { color: '#000' }
+                  selectedItemType === 'membership' && { color: '#9BDDFF' }
                 ]}>
                   {selectedItemType === 'membership' ? 'Membership' : 'Credit'}
                 </Text>
@@ -2956,7 +2910,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                           <Ionicons
                             name={selectedPricingOptionId === null ? 'radio-button-on' : 'radio-button-off'}
                             size={22}
-                            color={selectedPricingOptionId === null ? '#0A84FF' : '#C7CBD1'}
+                            color={selectedPricingOptionId === null ? '#9BDDFF' : '#4b5563'}
                           />
                           <View style={styles.planOptionMain}>
                             <Text style={styles.planOptionLabel}>Month-to-month</Text>
@@ -2984,7 +2938,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                               <Ionicons
                                 name={selected ? 'radio-button-on' : 'radio-button-off'}
                                 size={22}
-                                color={selected ? '#0A84FF' : '#C7CBD1'}
+                                color={selected ? '#9BDDFF' : '#4b5563'}
                               />
                               <View style={styles.planOptionMain}>
                                 <View style={styles.planOptionLabelRow}>
@@ -3023,7 +2977,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                             <Ionicons
                               name={commitmentConsent ? 'checkbox' : 'square-outline'}
                               size={20}
-                              color={commitmentConsent ? '#0A84FF' : '#9CA3AF'}
+                              color={commitmentConsent ? '#9BDDFF' : '#9CA3AF'}
                             />
                             <Text style={styles.planConsentText}>
                               I agree to a {selectedTier.commitment_months}-month commitment, billed monthly.
@@ -3192,7 +3146,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                               disabled={!couponInput.trim() || couponApplying}
                             >
                               {couponApplying ? (
-                                <ActivityIndicator size="small" color="#000" />
+                                <ActivityIndicator size="small" color="#9CA3AF" />
                               ) : (
                                 <Text style={styles.couponApplyBtnText}>Apply</Text>
                               )}
@@ -3261,14 +3215,16 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                 onPress={handlePurchase}
                 disabled={buyDisabled}
               >
-                <LinearGradient
-                  colors={buyDisabled ? ['#6B7280', '#4B5563'] : ['#9BDDFF', '#B0E5FF', '#7BC5F0']}
-                  style={styles.purchaseButtonGradient}
+                <View
+                  style={[
+                    styles.purchaseButtonGradient,
+                    buyDisabled && styles.purchaseButtonGradientDisabled,
+                  ]}
                 >
                   {paymentInProgress ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.purchaseButtonText}>
+                    <Text style={[styles.purchaseButtonText, buyDisabled && styles.purchaseButtonTextDisabled]}>
                       {selectedItem?.price_amount && selectedItem.price_amount > 0
                         ? `Checkout - ${formatPrice(
                             appliedCoupon
@@ -3280,7 +3236,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                         : 'Get Now'}
                     </Text>
                   )}
-                </LinearGradient>
+                </View>
               </TouchableOpacity>
                 );
               })()}
@@ -3301,12 +3257,9 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
             {/* Header */}
             <View style={styles.managementModalHeader}>
               <View style={styles.managementModalIconContainer}>
-                <LinearGradient
-                  colors={['#EF4444', '#DC2626']}
-                  style={styles.managementModalIcon}
-                >
-                  <Ionicons name="alert-circle" size={24} color="#FFF" />
-                </LinearGradient>
+                <View style={styles.managementModalIcon}>
+                  <Ionicons name="alert-circle" size={24} color="#EF4444" />
+                </View>
               </View>
               <Text style={styles.managementModalTitle}>Cancel Membership</Text>
               <TouchableOpacity
@@ -3408,11 +3361,11 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#000000',
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#000000',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -3426,7 +3379,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   backButton: {
     flexDirection: 'row',
@@ -3471,16 +3424,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#242430',
-    backgroundColor: '#131318',
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: '#0c1016',
   },
   discPillOn: {
-    backgroundColor: '#0E1B22',
-    borderColor: '#9BDDFF',
+    backgroundColor: '#1b2430',
+    borderColor: '#2a3442',
   },
   discDot: {
     width: 8,
@@ -3488,23 +3441,23 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   discPillText: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#8A8F98',
+    color: '#9ca3af',
   },
   discPillTextOn: {
-    color: '#F5F6F8',
+    color: '#ffffff',
   },
   featuredPlan: {
-    backgroundColor: '#131318',
+    backgroundColor: '#0c1016',
     borderWidth: 1,
-    borderColor: '#242430',
-    borderRadius: 22,
+    borderColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 16,
     overflow: 'hidden',
     marginBottom: 12,
   },
   featuredPlanRemote: {
-    borderColor: '#f5a96b',
+    borderColor: 'rgba(245,169,107,0.5)',
   },
   featuredHead: {
     paddingHorizontal: 18,
@@ -3515,23 +3468,27 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(155,221,255,0.5)',
+    backgroundColor: 'transparent',
     marginBottom: 10,
   },
   featuredBadgeText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.6,
   },
   featuredName: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
     letterSpacing: -0.3,
-    color: '#F5F6F8',
+    color: '#ffffff',
     marginBottom: 2,
   },
   featuredWho: {
-    fontSize: 13,
-    color: '#8A8F98',
+    fontSize: 12.5,
+    color: '#6b7280',
+    lineHeight: 17,
   },
   coachLine: {
     flexDirection: 'row',
@@ -3546,20 +3503,23 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: 'rgba(245,169,107,0.5)',
   },
   coachAvatarText: {
     fontWeight: '800',
-    color: '#1b0f05',
+    color: '#F5A96B',
     fontSize: 13,
   },
   coachName: {
-    color: '#E6E9ED',
+    color: '#ffffff',
     fontSize: 13.5,
     fontWeight: '700',
   },
   coachRole: {
     fontSize: 13,
-    color: '#8A8F98',
+    color: '#9ca3af',
   },
   featuredPriceRow: {
     flexDirection: 'row',
@@ -3570,16 +3530,17 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   featuredPrice: {
-    fontSize: 44,
+    fontSize: 42,
     fontWeight: '800',
-    letterSpacing: -1.5,
-    color: '#F5F6F8',
+    letterSpacing: -0.5,
+    color: '#ffffff',
+    fontVariant: ['tabular-nums'],
   },
   featuredPer: {
-    fontSize: 14,
-    color: '#8A8F98',
-    fontWeight: '600',
-    paddingBottom: 8,
+    fontSize: 13,
+    color: '#9ca3af',
+    fontWeight: '700',
+    paddingBottom: 7,
   },
   termRow: {
     flexDirection: 'row',
@@ -3590,29 +3551,31 @@ const styles = StyleSheet.create({
   termBox: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#242430',
-    borderRadius: 14,
-    paddingVertical: 10,
+    borderColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 12,
+    paddingVertical: 9,
     paddingHorizontal: 8,
     alignItems: 'center',
-    backgroundColor: '#0F0F14',
+    backgroundColor: 'transparent',
   },
   termLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#8A8F98',
-    letterSpacing: 0.4,
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#6b7280',
+    letterSpacing: 1.3,
   },
   termPrice: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F5F6F8',
-    marginTop: 2,
+    color: '#ffffff',
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
   },
   termSave: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#34D399',
+    color: '#34d399',
+    letterSpacing: 0.6,
     marginTop: 2,
   },
   includes: {
@@ -3626,15 +3589,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   includeText: {
-    fontSize: 14,
-    color: '#D6DAE0',
+    fontSize: 13,
+    color: '#9ca3af',
     flexShrink: 1,
   },
   includeHint: {
     marginLeft: 'auto',
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#8A8F98',
+    color: '#6b7280',
   },
   featuredGated: {
     marginHorizontal: 18,
@@ -3646,12 +3609,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     marginTop: 14,
     marginBottom: 18,
-    borderRadius: 16,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   featuredCtaInner: {
     paddingVertical: 15,
     alignItems: 'center',
+    backgroundColor: '#9BDDFF',
+  },
+  featuredCtaInnerDisabled: {
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: '#2a3442',
+    borderRadius: 14,
   },
   featuredCtaText: {
     fontSize: 16,
@@ -3661,14 +3631,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#131318',
+    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#242430',
-    borderRadius: 18,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginBottom: 12,
-    gap: 12,
+    borderColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    marginBottom: 10,
+    gap: 10,
   },
   miniRowDisabled: {
     opacity: 0.55,
@@ -3677,14 +3647,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   miniName: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: '700',
-    color: '#F5F6F8',
-    letterSpacing: -0.2,
+    color: '#ffffff',
   },
   miniSub: {
-    fontSize: 12.5,
-    color: '#8A8F98',
+    fontSize: 12,
+    color: '#6b7280',
     marginTop: 2,
   },
   miniGated: {
@@ -3700,16 +3669,19 @@ const styles = StyleSheet.create({
   miniPrice: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#9BDDFF',
+    color: '#ffffff',
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
   miniPer: {
-    fontSize: 11.5,
-    color: '#8A8F98',
-    fontWeight: '600',
+    fontSize: 11,
+    color: '#6b7280',
+    fontWeight: '700',
   },
   finderCaption: {
     fontSize: 11,
-    color: '#5b5f66',
+    color: '#6b7280',
+    fontWeight: '600',
     textAlign: 'center',
     marginTop: 6,
     marginBottom: 8,
@@ -3717,33 +3689,7 @@ const styles = StyleSheet.create({
   },
 
   tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    padding: 4,
-  },
-  tab: {
-    flex: 1,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  tabActive: {},
-  tabGradient: {
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.6)',
-    textAlign: 'center',
-    paddingVertical: 10,
-  },
-  tabTextActive: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000000',
+    marginTop: 4,
   },
   scrollView: {
     flex: 1,
@@ -3756,10 +3702,10 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   sectionTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#e5e7eb',
+    letterSpacing: 2,
     marginBottom: 12,
   },
   // Parent View - Athlete Section Styles
@@ -3775,10 +3721,10 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   athleteSectionTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#e5e7eb',
+    letterSpacing: 2,
   },
   noItemsText: {
     fontSize: 14,
@@ -3795,11 +3741,11 @@ const styles = StyleSheet.create({
   },
   // Active Membership Card
   activeMembershipCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
+    backgroundColor: '#0c1016',
+    borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.07)',
     position: 'relative',
     marginBottom: 8,
   },
@@ -3813,9 +3759,16 @@ const styles = StyleSheet.create({
   iconGradient: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: '#2a3442',
+  },
+  iconGradientCancel: {
+    backgroundColor: 'transparent',
+    borderColor: '#EF4444',
   },
   activeMembershipInfo: {
     flex: 1,
@@ -3842,10 +3795,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 48,
     right: 8,
-    backgroundColor: '#1A1A1A',
-    borderRadius: 8,
+    backgroundColor: '#0c1016',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.12)',
     width: 160,
     zIndex: 100,
     shadowColor: '#000',
@@ -3864,7 +3817,7 @@ const styles = StyleSheet.create({
   },
   manageMenuDivider: {
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
   },
   // Status text colors
   textYellow: {
@@ -3893,7 +3846,9 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   statusBannerButtonBlue: {
-    backgroundColor: 'rgba(155, 221, 255, 0.2)',
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: 'rgba(155,221,255,0.5)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -3908,7 +3863,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: 'rgba(255,255,255,0.07)',
   },
   usageCounterRow: {
     flexDirection: 'row',
@@ -3917,7 +3872,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   usageCounterInfo: {
     flex: 1,
@@ -3954,7 +3909,7 @@ const styles = StyleSheet.create({
   usageUnlimited: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#10B981',
+    color: '#34d399',
   },
   usageProgressBar: {
     height: 4,
@@ -4007,8 +3962,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: '#0c1016',
     marginBottom: 10,
   },
   membershipRowDisabled: {
@@ -4034,7 +3989,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
-    backgroundColor: 'rgba(16,185,129,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,211,153,0.5)',
   },
   membershipRowActivePillText: {
     fontSize: 10,
@@ -4072,11 +4028,11 @@ const styles = StyleSheet.create({
   },
   // Active Package Card
   activePackageCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
+    backgroundColor: '#0c1016',
+    borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.07)',
     marginBottom: 8,
   },
   activePackageHeader: {
@@ -4141,7 +4097,8 @@ const styles = StyleSheet.create({
   activePackageValidForItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(155,221,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(155,221,255,0.4)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -4159,11 +4116,11 @@ const styles = StyleSheet.create({
   // Package Type Cards
   packageTypeCard: {
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.07)',
     marginBottom: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: '#0c1016',
   },
   packageCardContent: {
     width: '100%',
@@ -4181,18 +4138,22 @@ const styles = StyleSheet.create({
   },
   packagePriceValue: {
     fontSize: 28,
-    fontWeight: 'bold',
-    color: '#9BDDFF',
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: '#ffffff',
+    fontVariant: ['tabular-nums'],
   },
   packageClassBadge: {
-    backgroundColor: 'rgba(155, 221, 255, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(155,221,255,0.5)',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   packageClassBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
     color: '#9BDDFF',
   },
   packageCardName: {
@@ -4209,7 +4170,7 @@ const styles = StyleSheet.create({
   },
   packageAllocations: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: 'rgba(255,255,255,0.07)',
     paddingTop: 12,
     gap: 8,
   },
@@ -4239,13 +4200,15 @@ const styles = StyleSheet.create({
   // Purchase Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.7)',
     justifyContent: 'flex-end',
   },
   purchaseModal: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#0c1016',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
     maxHeight: '90%',
   },
   purchaseModalHeader: {
@@ -4255,32 +4218,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.1)',
+    borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   purchaseModalBadge: {
-    backgroundColor: '#E5E7EB',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   purchaseModalBadgeMembership: {
-    backgroundColor: '#FCD34D',
+    borderColor: 'rgba(155,221,255,0.5)',
   },
   purchaseModalBadgeText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#374151',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: '#9ca3af',
   },
   purchaseModalClose: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: '#1b2430',
     justifyContent: 'center',
     alignItems: 'center',
   },
   purchaseModalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#0c1016',
   },
   purchaseModalMain: {
     padding: 24,
@@ -4292,7 +4258,7 @@ const styles = StyleSheet.create({
   purchaseModalClassNumber: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#000000',
+    color: '#ffffff',
   },
   purchaseModalClassLabel: {
     fontSize: 20,
@@ -4307,15 +4273,16 @@ const styles = StyleSheet.create({
   },
   purchaseModalDivider: {
     height: 1,
-    backgroundColor: 'rgba(0,0,0,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
   },
   purchaseModalNamePrice: {
     padding: 24,
   },
   purchaseModalName: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: '#ffffff',
     marginBottom: 8,
   },
   purchaseModalPriceRow: {
@@ -4323,9 +4290,11 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   purchaseModalPrice: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#9BDDFF',
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: '#ffffff',
+    fontVariant: ['tabular-nums'],
   },
   purchaseModalPricePeriod: {
     fontSize: 16,
@@ -4338,28 +4307,28 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   planPickerTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#6B7280',
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#6b7280',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 1.3,
     marginBottom: 10,
   },
   planOption: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'transparent',
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 14,
     marginBottom: 10,
   },
   planOptionSelected: {
-    borderColor: '#0A84FF',
-    backgroundColor: 'rgba(10,132,255,0.06)',
+    borderColor: '#9BDDFF',
+    backgroundColor: '#1b2430',
   },
   planOptionMain: {
     flex: 1,
@@ -4373,42 +4342,44 @@ const styles = StyleSheet.create({
   planOptionLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#111827',
+    color: '#ffffff',
   },
   planOptionSub: {
     marginTop: 2,
     fontSize: 12,
-    color: '#6B7280',
+    color: '#9ca3af',
   },
   planBestPill: {
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
-    backgroundColor: 'rgba(16,185,129,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,211,153,0.5)',
   },
   planBestPillText: {
     fontSize: 9,
     fontWeight: '800',
-    letterSpacing: 0.4,
-    color: '#047857',
+    letterSpacing: 1,
+    color: '#34d399',
   },
   planOptionPriceCol: {
     alignItems: 'flex-end',
   },
   planOptionStrike: {
     fontSize: 11,
-    color: '#9CA3AF',
+    color: '#6b7280',
     textDecorationLine: 'line-through',
   },
   planOptionPrice: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#111827',
+    color: '#ffffff',
+    fontVariant: ['tabular-nums'],
   },
   planOptionPricePeriod: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#6B7280',
+    fontWeight: '700',
+    color: '#6b7280',
   },
   planConsentRow: {
     flexDirection: 'row',
@@ -4420,11 +4391,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    color: '#6B7280',
+    color: '#9ca3af',
   },
   purchaseModalDescription: {
-    fontSize: 14,
-    color: '#6B7280',
+    fontSize: 13.5,
+    color: '#9ca3af',
     lineHeight: 20,
     padding: 24,
   },
@@ -4434,8 +4405,8 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'transparent',
   },
   purchaseModalValidForHeader: {
     flexDirection: 'row',
@@ -4444,8 +4415,8 @@ const styles = StyleSheet.create({
   },
   purchaseModalValidForTitle: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: '700',
+    color: '#ffffff',
     marginLeft: 8,
   },
   purchaseModalValidForList: {
@@ -4464,7 +4435,7 @@ const styles = StyleSheet.create({
   },
   purchaseModalValidForText: {
     fontSize: 14,
-    color: '#374151',
+    color: '#9ca3af',
   },
   purchaseModalAllocationItem: {
     flexDirection: 'row',
@@ -4474,16 +4445,16 @@ const styles = StyleSheet.create({
   },
   purchaseModalAllocationName: {
     fontSize: 14,
-    color: '#374151',
+    color: '#d7e0ea',
     flex: 1,
   },
   purchaseModalAllocationVisits: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#6B7280',
+    fontWeight: '700',
+    color: '#9ca3af',
   },
   purchaseModalAllocationUnlimited: {
-    color: '#10B981',
+    color: '#34d399',
     fontSize: 18,
   },
   purchaseModalValue: {
@@ -4492,8 +4463,8 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(155,221,255,0.3)',
-    backgroundColor: 'rgba(155,221,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'transparent',
   },
   purchaseModalValueHeader: {
     flexDirection: 'row',
@@ -4502,13 +4473,13 @@ const styles = StyleSheet.create({
   },
   purchaseModalValueTitle: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: '700',
+    color: '#ffffff',
     marginLeft: 8,
   },
   purchaseModalValueText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: '#9ca3af',
   },
   purchaseModalAthleteSection: {
     margin: 24,
@@ -4524,12 +4495,12 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.1)',
-    backgroundColor: '#F9FAFB',
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'transparent',
   },
   purchaseModalAthleteOptionSelected: {
     borderColor: '#9BDDFF',
-    backgroundColor: 'rgba(155, 221, 255, 0.1)',
+    backgroundColor: '#1b2430',
   },
   purchaseModalAthleteDot: {
     width: 12,
@@ -4541,10 +4512,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '500',
-    color: '#374151',
+    color: '#9ca3af',
   },
   purchaseModalAthleteNameSelected: {
-    color: '#000000',
+    color: '#ffffff',
     fontWeight: '600',
   },
   purchaseModalWarning: {
@@ -4563,29 +4534,29 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.12)',
-    backgroundColor: '#F9FAFB',
+    borderColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: '#000000',
     fontSize: 14,
-    color: '#111827',
+    color: '#ffffff',
     letterSpacing: 0.5,
   },
   couponApplyBtn: {
     paddingHorizontal: 18,
-    backgroundColor: '#111827',
-    borderRadius: 10,
+    backgroundColor: '#9BDDFF',
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 78,
   },
   couponApplyBtnDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: '#1b2430',
   },
   couponApplyBtnText: {
-    color: '#fff',
+    color: '#000000',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.3,
   },
   couponErrorText: {
@@ -4598,10 +4569,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(16,185,129,0.08)',
+    borderRadius: 12,
+    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: 'rgba(16,185,129,0.3)',
+    borderColor: 'rgba(52,211,153,0.5)',
     marginTop: 12,
   },
   couponAppliedInfo: { flex: 1 },
@@ -4612,19 +4583,19 @@ const styles = StyleSheet.create({
   },
   couponAppliedCode: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#065F46',
+    fontWeight: '800',
+    color: '#ffffff',
     letterSpacing: 0.5,
   },
   couponAppliedSavings: {
     fontSize: 12,
-    color: '#047857',
+    color: '#34d399',
     marginTop: 2,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   couponAppliedDuration: {
     fontWeight: '500',
-    color: '#059669',
+    color: '#9ca3af',
   },
   couponRemoveBtn: {
     width: 28,
@@ -4632,7 +4603,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.04)',
+    backgroundColor: '#1b2430',
   },
   // ── Total recap (only shows when a coupon is applied) ──────────────
   totalRecap: {
@@ -4640,9 +4611,9 @@ const styles = StyleSheet.create({
     marginTop: 0,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   totalRecapRow: {
     flexDirection: 'row',
@@ -4650,46 +4621,90 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     paddingVertical: 4,
   },
-  totalRecapLabel: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
-  totalRecapValue: { fontSize: 14, color: '#374151', fontWeight: '600' },
-  totalRecapDiscountLabel: { fontSize: 13, color: '#047857', fontWeight: '600' },
-  totalRecapDiscountValue: { fontSize: 14, color: '#047857', fontWeight: '700' },
+  totalRecapLabel: {
+    fontSize: 13,
+    color: '#9ca3af',
+    fontWeight: '500',
+  },
+  totalRecapValue: {
+    fontSize: 14,
+    color: '#d7e0ea',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  totalRecapDiscountLabel: {
+    fontSize: 13,
+    color: '#34d399',
+    fontWeight: '600',
+  },
+  totalRecapDiscountValue: {
+    fontSize: 14,
+    color: '#34d399',
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   totalRecapDivider: {
     height: 1,
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
     marginVertical: 8,
   },
-  totalRecapTotalLabel: { fontSize: 15, color: '#111827', fontWeight: '700' },
-  totalRecapTotalValue: { fontSize: 18, color: '#111827', fontWeight: '800', letterSpacing: -0.3 },
-  totalRecapPeriod: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
+  totalRecapTotalLabel: {
+    fontSize: 15,
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  totalRecapTotalValue: {
+    fontSize: 18,
+    color: '#ffffff',
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  totalRecapPeriod: {
+    fontSize: 13,
+    color: '#6b7280',
+    fontWeight: '600',
+  },
   purchaseModalFooter: {
     padding: 24,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
-    backgroundColor: '#FFFFFF',
+    borderTopColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: '#0c1016',
   },
   purchaseButton: {
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   purchaseButtonDisabled: {
-    opacity: 0.7,
+    opacity: 1,
   },
   purchaseButtonGradient: {
-    paddingVertical: 14,
+    paddingVertical: 15,
     alignItems: 'center',
+    backgroundColor: '#9BDDFF',
+  },
+  purchaseButtonGradientDisabled: {
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: '#2a3442',
+    borderRadius: 14,
   },
   purchaseButtonText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '800',
     color: '#000000',
+  },
+  purchaseButtonTextDisabled: {
+    color: '#6b7280',
   },
   // Management Modal Styles (Pause/Cancel)
   managementModalContent: {
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#0c1016',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
     maxHeight: '80%',
     width: '100%',
     position: 'absolute',
@@ -4701,7 +4716,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   managementModalIconContainer: {
     marginRight: 12,
@@ -4712,6 +4727,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    backgroundColor: 'transparent',
   },
   managementModalTitle: {
     flex: 1,
@@ -4724,7 +4742,8 @@ const styles = StyleSheet.create({
   },
   managementModalInfo: {
     padding: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   managementModalMembershipName: {
     fontSize: 18,
@@ -4741,14 +4760,14 @@ const styles = StyleSheet.create({
     padding: 16,
     margin: 20,
     marginBottom: 0,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'transparent',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#eab308',
     gap: 12,
   },
   managementModalWarningRed: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'transparent',
     borderColor: '#ef4444',
   },
   managementModalWarningText: {
@@ -4771,9 +4790,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   managementModalInput: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: '#000000',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.07)',
     borderRadius: 12,
     padding: 14,
     fontSize: 14,
@@ -4788,17 +4807,20 @@ const styles = StyleSheet.create({
   managementModalButton: {
     paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: '#2a3442',
   },
   managementModalButtonDanger: {
-    backgroundColor: '#EF4444',
+    backgroundColor: 'transparent',
+    borderColor: '#EF4444',
   },
   managementModalButtonDangerText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontWeight: '700',
+    color: '#EF4444',
   },
   managementModalButtonText: {
     fontSize: 16,

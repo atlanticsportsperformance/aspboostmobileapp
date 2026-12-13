@@ -13,7 +13,6 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import YoutubePlayer from 'react-native-youtube-iframe';
@@ -21,21 +20,22 @@ import { supabase } from '../lib/supabase';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
 import { useAthlete } from '../contexts/AthleteContext';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
-import { softFill } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { STEEL, ScreenHeader } from '../components/hitting/steel';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+const ICE = STEEL.force;
+
 const COLORS = {
-  primary: '#9BDDFF',
-  primaryDark: '#7BC5F0',
+  primary: ICE,
   secondary: '#F5F0E6',
   gold: '#D4AF37',
   white: '#FFFFFF',
   gray400: '#9CA3AF',
   gray500: '#6B7280',
   gray600: '#4B5563',
-  black: '#0A0A0A',
+  black: STEEL.bg,
   purple500: '#A855F7',
   purple600: '#9333EA',
   red500: '#EF4444',
@@ -387,8 +387,8 @@ export default function ResourcesScreen({ navigation, route }: any) {
     }
   }
 
-  // Render Resource Card
-  function renderResourceCard(resource: Resource) {
+  // Render Resource Card — hairline-separated rows (index 0 drops the rule)
+  function renderResourceCard(resource: Resource, index: number) {
     const isBulletin = resource.resource_type === 'bulletin';
     const isReportLink = resource.resource_type === 'report_link';
     const isExpanded = expandedDescriptions.has(resource.id);
@@ -396,138 +396,127 @@ export default function ResourcesScreen({ navigation, route }: any) {
     const vimeoVideoId = resource.notes ? getVimeoVideoId(resource.notes) : null;
     const regularUrl = resource.notes ? getRegularUrl(resource.notes) : null;
     const hasVideo = youtubeVideoId || vimeoVideoId;
+    const rowStyle = [styles.res, index === 0 && styles.resFirst];
 
     if (isBulletin) {
       return (
-        <View key={resource.id} style={styles.bulletinCard}>
-          {/* Purple gradient left border */}
-          <LinearGradient
-            colors={[COLORS.purple500, COLORS.purple600]}
-            style={styles.bulletinBorder}
-          />
-
-          <View style={styles.bulletinContent}>
-            {/* Header */}
-            <View style={styles.bulletinHeader}>
-              <View style={styles.bulletinIconBox}>
-                <Ionicons name="document-text" size={16} color={COLORS.purple500} />
-              </View>
-              <View style={styles.bulletinHeaderText}>
-                <Text style={styles.bulletinTitle}>{resource.title || 'Bulletin'}</Text>
-                <View style={styles.bulletinMeta}>
-                  <Text style={styles.bulletinMetaText}>
-                    Posted by {getUploaderName(resource)}
-                  </Text>
-                  <Text style={styles.bulletinMetaDot}>•</Text>
-                  <Text style={styles.bulletinMetaText}>{formatDate(resource.created_at)}</Text>
-                </View>
-              </View>
-              {resource.pinned && (
-                <View style={styles.pinnedBadge}>
-                  <Ionicons name="pin" size={10} color={COLORS.primary} />
-                </View>
-              )}
+        <View key={resource.id} style={rowStyle}>
+          {/* Header */}
+          <View style={styles.resTop}>
+            <View style={styles.resIcon}>
+              <Ionicons name="document-text-outline" size={16} color={ICE} />
             </View>
+            <View style={styles.resHeaderText}>
+              <View style={styles.resTitleRow}>
+                <Text style={styles.resTitle}>{resource.title || 'Bulletin'}</Text>
+                {resource.pinned && <Ionicons name="pin" size={12} color={ICE} />}
+              </View>
+              <Text style={styles.resMeta}>
+                Posted by {getUploaderName(resource)} · {formatDate(resource.created_at)}
+              </Text>
+            </View>
+          </View>
 
-            {/* Category badge */}
-            {resource.category && (
-              <View style={[styles.categoryBadge, { backgroundColor: softFill(getCategoryColor(resource.category), '20') }]}>
+          {/* Category badge — outlined in its colour, no fill */}
+          {resource.category && (
+            <View style={styles.tags}>
+              <View style={[styles.categoryBadge, { borderColor: getCategoryColor(resource.category) }]}>
                 <Text style={[styles.categoryBadgeText, { color: getCategoryColor(resource.category) }]}>
                   {resource.category}
                 </Text>
               </View>
-            )}
+            </View>
+          )}
 
-            {/* Description */}
-            {resource.description && (
-              <View style={styles.bulletinDescriptionContainer}>
-                <Text
-                  style={styles.bulletinDescription}
-                  numberOfLines={isExpanded ? undefined : 3}
-                >
-                  {resource.description}
-                </Text>
-                {resource.description.length > 150 && (
-                  <TouchableOpacity onPress={() => toggleExpanded(resource.id)}>
-                    <Text style={styles.readMoreText}>
-                      {isExpanded ? 'Show less' : 'Read more'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-
-            {/* Video embed - using react-native-youtube-iframe */}
-            {youtubeVideoId && (
-              <View style={styles.videoContainer}>
-                <YoutubePlayer
-                  height={200}
-                  videoId={youtubeVideoId}
-                  play={false}
-                  webViewProps={{
-                    allowsInlineMediaPlayback: true,
-                  }}
-                />
-              </View>
-            )}
-            {/* Vimeo video embed */}
-            {vimeoVideoId && !youtubeVideoId && (
-              <View style={styles.videoContainer}>
-                <WebView
-                  style={styles.video}
-                  source={{ uri: `https://player.vimeo.com/video/${vimeoVideoId}` }}
-                  allowsFullscreenVideo={true}
-                  allowsInlineMediaPlayback={true}
-                  javaScriptEnabled={true}
-                  domStorageEnabled={true}
-                  scrollEnabled={false}
-                  bounces={false}
-                  startInLoadingState={true}
-                  renderLoading={() => (
-                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
-                      <ActivityIndicator size="large" color={COLORS.primary} />
-                    </View>
-                  )}
-                />
-              </View>
-            )}
-
-            {/* Open Link button - for URLs that aren't YouTube/Vimeo */}
-            {regularUrl && !hasVideo && (
-              <TouchableOpacity
-                style={styles.openLinkButton}
-                onPress={() => Linking.openURL(regularUrl)}
+          {/* Description */}
+          {resource.description && (
+            <View style={styles.bulletinDescriptionContainer}>
+              <Text
+                style={styles.bulletinDescription}
+                numberOfLines={isExpanded ? undefined : 3}
               >
-                <Ionicons name="open-outline" size={16} color={COLORS.black} />
-                <Text style={styles.openLinkButtonText}>Open Link</Text>
-              </TouchableOpacity>
-            )}
+                {resource.description}
+              </Text>
+              {resource.description.length > 150 && (
+                <TouchableOpacity onPress={() => toggleExpanded(resource.id)}>
+                  <Text style={styles.readMoreText}>
+                    {isExpanded ? 'Show less' : 'Read more'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
-            {/* Also check file_url for report links */}
-            {resource.file_url && !regularUrl && !hasVideo && (
-              <TouchableOpacity
-                style={styles.openLinkButton}
-                onPress={() => {
-                  let url = resource.file_url!;
-                  if (url.startsWith('/reports/public/')) {
-                    url = `https://aspboostapp.vercel.app${url}`;
-                  }
-                  Linking.openURL(url);
+          {/* Video embed - using react-native-youtube-iframe */}
+          {youtubeVideoId && (
+            <View style={styles.videoContainer}>
+              <YoutubePlayer
+                height={200}
+                videoId={youtubeVideoId}
+                play={false}
+                webViewProps={{
+                  allowsInlineMediaPlayback: true,
                 }}
-              >
-                <Ionicons name="open-outline" size={16} color={COLORS.black} />
-                <Text style={styles.openLinkButtonText}>View Report</Text>
-              </TouchableOpacity>
-            )}
+              />
+            </View>
+          )}
+          {/* Vimeo video embed */}
+          {vimeoVideoId && !youtubeVideoId && (
+            <View style={styles.videoContainer}>
+              <WebView
+                style={styles.video}
+                source={{ uri: `https://player.vimeo.com/video/${vimeoVideoId}` }}
+                allowsFullscreenVideo={true}
+                allowsInlineMediaPlayback={true}
+                javaScriptEnabled={true}
+                domStorageEnabled={true}
+                scrollEnabled={false}
+                bounces={false}
+                startInLoadingState={true}
+                renderLoading={() => (
+                  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: STEEL.bg }}>
+                    <ActivityIndicator size="large" color={ICE} />
+                  </View>
+                )}
+              />
+            </View>
+          )}
 
-            {/* Group resource badge */}
-            {resource.is_group_resource && (
-              <View style={styles.groupBadge}>
-                <Ionicons name="people" size={12} color={COLORS.blue500} />
-                <Text style={styles.groupBadgeText}>Group Resource</Text>
-              </View>
-            )}
-          </View>
+          {/* Open Link button - for URLs that aren't YouTube/Vimeo */}
+          {regularUrl && !hasVideo && (
+            <TouchableOpacity
+              style={styles.openLinkButton}
+              onPress={() => Linking.openURL(regularUrl)}
+            >
+              <Ionicons name="open-outline" size={14} color={ICE} />
+              <Text style={styles.openLinkButtonText}>Open Link</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Also check file_url for report links */}
+          {resource.file_url && !regularUrl && !hasVideo && (
+            <TouchableOpacity
+              style={styles.openLinkButton}
+              onPress={() => {
+                let url = resource.file_url!;
+                if (url.startsWith('/reports/public/')) {
+                  url = `https://aspboostapp.vercel.app${url}`;
+                }
+                Linking.openURL(url);
+              }}
+            >
+              <Ionicons name="open-outline" size={14} color={ICE} />
+              <Text style={styles.openLinkButtonText}>View Report</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Group resource badge */}
+          {resource.is_group_resource && (
+            <View style={styles.groupBadge}>
+              <Ionicons name="people-outline" size={12} color={STEEL.mute} />
+              <Text style={styles.groupBadgeText}>Group Resource</Text>
+            </View>
+          )}
         </View>
       );
     }
@@ -580,151 +569,128 @@ export default function ResourcesScreen({ navigation, route }: any) {
         }
       };
 
+      const reportMeta = [
+        reportDate || null,
+        resource.uploaded_by_profile ? `Added by ${getUploaderName(resource)}` : null,
+      ].filter(Boolean).join(' · ');
+
       return (
         <TouchableOpacity
           key={resource.id}
-          style={styles.reportCard}
+          style={rowStyle}
           onPress={handleOpenReport}
           activeOpacity={0.8}
         >
-          {/* Sky blue gradient left border */}
-          <LinearGradient
-            colors={[COLORS.primary, COLORS.primaryDark]}
-            style={styles.reportBorder}
-          />
-
-          <View style={styles.reportContent}>
-            {/* Header */}
-            <View style={styles.reportHeader}>
-              <LinearGradient
-                colors={[COLORS.primary, COLORS.primaryDark]}
-                style={styles.reportIconBox}
-              >
-                <Ionicons name="bar-chart" size={24} color={COLORS.black} />
-              </LinearGradient>
-              <View style={styles.reportHeaderText}>
-                <View style={styles.reportTitleRow}>
-                  <Text style={styles.reportTitle}>
-                    {metadata.athleteName ? `Performance Report: ${metadata.athleteName}` : (resource.title || 'Performance Report')}
-                  </Text>
-                  <View style={styles.reportBadge}>
-                    <Text style={styles.reportBadgeText}>Report</Text>
-                  </View>
-                </View>
-                {resource.description && (
-                  <Text style={styles.reportDescription} numberOfLines={1}>
-                    {resource.description}
-                  </Text>
-                )}
-                <View style={styles.reportMeta}>
-                  {reportDate && (
-                    <>
-                      <Ionicons name="calendar-outline" size={12} color={COLORS.gray500} />
-                      <Text style={styles.reportMetaText}>{reportDate}</Text>
-                    </>
-                  )}
-                  {resource.uploaded_by_profile && (
-                    <>
-                      <Text style={styles.reportMetaDot}>•</Text>
-                      <Text style={styles.reportMetaText}>
-                        Added by {getUploaderName(resource)}
-                      </Text>
-                    </>
-                  )}
-                </View>
-              </View>
+          {/* Header */}
+          <View style={styles.resTop}>
+            <View style={styles.resIcon}>
+              <Ionicons name="bar-chart" size={16} color={ICE} />
             </View>
-
-            {/* Section type pills */}
-            {sectionTypes.length > 0 && (
-              <View style={styles.sectionPillsContainer}>
-                {sectionTypes.map((section, index) => (
-                  <View key={index} style={styles.sectionPill}>
-                    <Text style={styles.sectionPillText}>{getSectionDisplayName(section)}</Text>
-                  </View>
-                ))}
+            <View style={styles.resHeaderText}>
+              <View style={styles.resTitleRow}>
+                <Text style={styles.resTitle}>
+                  {metadata.athleteName ? `Performance Report: ${metadata.athleteName}` : (resource.title || 'Performance Report')}
+                </Text>
+                <View style={styles.tag}>
+                  <Text style={styles.tagText}>REPORT</Text>
+                </View>
               </View>
-            )}
-
-            {/* View Report button */}
-            <View style={styles.reportButtonContainer}>
-              <View style={styles.reportButton}>
-                <Ionicons name="open-outline" size={14} color={COLORS.black} />
-                <Text style={styles.reportButtonText}>View Report</Text>
-              </View>
+              {resource.description && (
+                <Text style={styles.reportDescription} numberOfLines={1}>
+                  {resource.description}
+                </Text>
+              )}
+              {reportMeta ? <Text style={styles.resMeta}>{reportMeta}</Text> : null}
             </View>
           </View>
+
+          {/* Section type tags */}
+          {sectionTypes.length > 0 && (
+            <View style={styles.tags}>
+              {sectionTypes.map((section, index) => (
+                <View key={index} style={styles.tag}>
+                  <Text style={styles.tagText}>{getSectionDisplayName(section)}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/* View Report link */}
+          <Text style={styles.reportLink}>View Report ›</Text>
         </TouchableOpacity>
       );
     }
 
     // File card
     return (
-      <View key={resource.id} style={styles.fileCard}>
-        {/* Preview */}
-        <TouchableOpacity
-          style={styles.filePreview}
-          onPress={() => {
-            if (resource.file_type === 'image' && resource.file_url) {
-              setSelectedImageUrl(resource.file_url);
-              setImageModalVisible(true);
-            } else if (resource.file_url) {
-              openFile(resource.file_url);
-            }
-          }}
-          activeOpacity={0.8}
-        >
-          {resource.file_type === 'image' && resource.file_url ? (
-            <Image source={{ uri: resource.file_url }} style={styles.fileImage} resizeMode="cover" />
-          ) : resource.file_type === 'video' && resource.file_url ? (
-            <View style={styles.fileVideoPreview}>
-              <Ionicons name="play-circle" size={40} color={COLORS.white} />
-            </View>
-          ) : (
-            <View style={styles.fileIconPreview}>
-              <Ionicons name={getFileIcon(resource.file_type) as any} size={32} color={COLORS.gray400} />
-            </View>
-          )}
-          {resource.pinned && (
-            <View style={styles.filePinnedBadge}>
-              <Ionicons name="pin" size={10} color={COLORS.primary} />
-            </View>
-          )}
-        </TouchableOpacity>
-
-        {/* Info */}
-        <View style={styles.fileInfo}>
-          <Text style={styles.fileTitle} numberOfLines={1}>
-            {resource.title || resource.file_name || 'File'}
-          </Text>
-          {resource.description && (
-            <Text style={styles.fileDescription} numberOfLines={2}>
-              {resource.description}
-            </Text>
-          )}
-          <View style={styles.fileMeta}>
-            {resource.file_size && (
-              <Text style={styles.fileMetaText}>{formatFileSize(resource.file_size)}</Text>
+      <View key={resource.id} style={rowStyle}>
+        <View style={styles.fileCard}>
+          {/* Preview */}
+          <TouchableOpacity
+            style={styles.filePreview}
+            onPress={() => {
+              if (resource.file_type === 'image' && resource.file_url) {
+                setSelectedImageUrl(resource.file_url);
+                setImageModalVisible(true);
+              } else if (resource.file_url) {
+                openFile(resource.file_url);
+              }
+            }}
+            activeOpacity={0.8}
+          >
+            {resource.file_type === 'image' && resource.file_url ? (
+              <Image source={{ uri: resource.file_url }} style={styles.fileImage} resizeMode="cover" />
+            ) : resource.file_type === 'video' && resource.file_url ? (
+              <View style={styles.fileVideoPreview}>
+                <Ionicons name="play-circle-outline" size={40} color={COLORS.white} />
+              </View>
+            ) : (
+              <View style={styles.fileIconPreview}>
+                <Ionicons name={getFileIcon(resource.file_type) as any} size={28} color={STEEL.past} />
+              </View>
             )}
-            <Text style={styles.fileMetaText}>{formatDate(resource.created_at)}</Text>
-          </View>
+            {resource.pinned && (
+              <View style={styles.filePinnedBadge}>
+                <Ionicons name="pin" size={10} color={ICE} />
+              </View>
+            )}
+          </TouchableOpacity>
 
-          {/* Actions */}
-          <View style={styles.fileActions}>
-            <TouchableOpacity
-              style={styles.fileActionButton}
-              onPress={() => {
-                if (resource.file_type === 'image' && resource.file_url) {
-                  setSelectedImageUrl(resource.file_url);
-                  setImageModalVisible(true);
-                } else if (resource.file_url) {
-                  openFile(resource.file_url);
-                }
-              }}
-            >
-              <Ionicons name={resource.file_type === 'image' ? 'expand-outline' : 'open-outline'} size={16} color={COLORS.primary} />
-              <Text style={styles.fileActionText}>{resource.file_type === 'image' ? 'View Full' : 'View'}</Text>
-            </TouchableOpacity>
+          {/* Info */}
+          <View style={styles.fileInfo}>
+            <Text style={styles.fileTitle} numberOfLines={1}>
+              {resource.title || resource.file_name || 'File'}
+            </Text>
+            {resource.description && (
+              <Text style={styles.fileDescription} numberOfLines={2}>
+                {resource.description}
+              </Text>
+            )}
+            <View style={styles.fileMeta}>
+              {resource.file_size && (
+                <Text style={styles.fileMetaText}>{formatFileSize(resource.file_size)} ·</Text>
+              )}
+              <Text style={styles.fileMetaText}>{formatDate(resource.created_at)}</Text>
+            </View>
+
+            {/* Actions */}
+            <View style={styles.fileActions}>
+              <TouchableOpacity
+                style={styles.fileActionButton}
+                hitSlop={8}
+                onPress={() => {
+                  if (resource.file_type === 'image' && resource.file_url) {
+                    setSelectedImageUrl(resource.file_url);
+                    setImageModalVisible(true);
+                  } else if (resource.file_url) {
+                    openFile(resource.file_url);
+                  }
+                }}
+              >
+                <Ionicons name={resource.file_type === 'image' ? 'expand-outline' : 'open-outline'} size={14} color={ICE} />
+                <Text style={styles.fileActionText}>{resource.file_type === 'image' ? 'View Full' : 'View'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
@@ -750,14 +716,14 @@ export default function ResourcesScreen({ navigation, route }: any) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} progressBackgroundColor="#1A1A1A" />
         }
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={20} color={COLORS.gray400} />
-            <Text style={styles.backText}>Back</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>Notes & Resources</Text>
-          <Text style={styles.subtitle}>Bulletins, media, and files from your coaches</Text>
+        {/* Header — steel kit. Bleeds out of the scroll padding so its own
+            16px inset lines up with the body. */}
+        <View style={styles.headerBleed}>
+          <ScreenHeader
+            title="Notes & Resources"
+            subtitle="Bulletins, media, and files from your coaches"
+            onBack={() => navigation.goBack()}
+          />
         </View>
 
         {/* Filter Tabs */}
@@ -772,21 +738,12 @@ export default function ResourcesScreen({ navigation, route }: any) {
               key={type}
               style={[styles.filterTab, filterType === type && styles.filterTabActive]}
               onPress={() => setFilterType(type)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filterType === type }}
             >
-              {filterType === type ? (
-                <LinearGradient
-                  colors={[COLORS.primary, COLORS.primaryDark]}
-                  style={styles.filterTabGradient}
-                >
-                  <Text style={styles.filterTabTextActive}>
-                    {type.charAt(0).toUpperCase() + type.slice(1)}
-                  </Text>
-                </LinearGradient>
-              ) : (
-                <Text style={styles.filterTabText}>
-                  {type.charAt(0).toUpperCase() + type.slice(1)}
-                </Text>
-              )}
+              <Text style={[styles.filterTabText, filterType === type && styles.filterTabTextActive]}>
+                {type.charAt(0).toUpperCase() + type.slice(1)}
+              </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -794,7 +751,7 @@ export default function ResourcesScreen({ navigation, route }: any) {
         {/* Resources */}
         {filteredResources.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="document-text-outline" size={56} color={COLORS.gray600} />
+            <Ionicons name="document-text-outline" size={40} color={STEEL.past} />
             <Text style={styles.emptyTitle}>No notes here yet!</Text>
             <Text style={styles.emptySubtitle}>
               When your coaches share bulletins, files, or notes with you, they'll appear here.
@@ -805,9 +762,9 @@ export default function ResourcesScreen({ navigation, route }: any) {
             {/* Pinned Section */}
             {pinnedResources.length > 0 && (
               <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="pin" size={14} color={COLORS.primary} />
-                  <Text style={styles.sectionTitle}>Pinned</Text>
+                <View style={styles.eyebrowRow}>
+                  <Text style={styles.eyebrow}>PINNED</Text>
+                  <Text style={styles.eyebrowNote}>{pinnedResources.length}</Text>
                 </View>
                 {pinnedResources.map(renderResourceCard)}
               </View>
@@ -815,10 +772,11 @@ export default function ResourcesScreen({ navigation, route }: any) {
 
             {/* All Resources */}
             {unpinnedResources.length > 0 && (
-              <View style={styles.section}>
-                {pinnedResources.length > 0 && (
-                  <Text style={styles.sectionTitle}>All Resources</Text>
-                )}
+              <View style={[styles.section, pinnedResources.length > 0 && styles.sectionRule]}>
+                <View style={styles.eyebrowRow}>
+                  <Text style={styles.eyebrow}>ALL RESOURCES</Text>
+                  <Text style={styles.eyebrowNote}>{unpinnedResources.length}</Text>
+                </View>
                 {unpinnedResources.map(renderResourceCard)}
               </View>
             )}
@@ -843,12 +801,9 @@ export default function ResourcesScreen({ navigation, route }: any) {
           onPress={() => setFabOpen(!fabOpen)}
           style={styles.fab}
         >
-          <LinearGradient
-            colors={['#9BDDFF', '#B0E5FF', '#7BC5F0']}
-            style={styles.fabGradient}
-          >
+          <View style={styles.fabGradient}>
             <Text style={styles.fabIcon}>{fabOpen ? '✕' : '☰'}</Text>
-          </LinearGradient>
+          </View>
         </TouchableOpacity>
 
         {/* FAB Menu - Dynamic items based on athlete data */}
@@ -970,7 +925,7 @@ export default function ResourcesScreen({ navigation, route }: any) {
                 style={[styles.fabMenuItem, styles.fabMenuItemActive]}
                 onPress={() => setFabOpen(false)}
               >
-                <Ionicons name="document-text" size={20} color="#9BDDFF" />
+                <Ionicons name="document-text" size={20} color={ICE} />
                 <Text style={[styles.fabMenuLabel, styles.fabMenuLabelActive]}>Notes/Resources</Text>
               </TouchableOpacity>
 
@@ -1018,99 +973,80 @@ export default function ResourcesScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.black },
-  loadingContainer: { flex: 1, backgroundColor: COLORS.black, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: COLORS.gray400, fontSize: 14, marginTop: 16 },
+  container: { flex: 1, backgroundColor: STEEL.bg },
+  loadingContainer: { flex: 1, backgroundColor: STEEL.bg, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { color: STEEL.sub, fontSize: 14, marginTop: 16 },
   scrollView: { flex: 1, paddingHorizontal: 16 },
 
   // Header
-  header: { paddingTop: 8, marginBottom: 16 },
-  backButton: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  backText: { color: COLORS.gray400, fontSize: 14, marginLeft: 8 },
-  title: { fontSize: 28, fontWeight: 'bold', color: COLORS.white, marginBottom: 4 },
-  subtitle: { fontSize: 14, color: COLORS.gray400 },
+  headerBleed: { marginHorizontal: -16 },
 
-  // Filter Tabs
-  filterContainer: { marginBottom: 20 },
-  filterContent: { gap: 8 },
-  filterTab: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', alignItems: 'center' },
-  filterTabActive: { padding: 0, borderWidth: 0, overflow: 'hidden' },
-  filterTabGradient: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  filterTabText: { fontSize: 13, color: COLORS.gray400, textAlign: 'center' },
-  filterTabTextActive: { fontSize: 13, color: COLORS.black, fontWeight: '600', textAlign: 'center' },
+  // Filter Tabs — steel chips
+  filterContainer: { marginTop: 14, flexGrow: 0 },
+  filterContent: { gap: 8, paddingVertical: 2 },
+  filterTab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule, justifyContent: 'center', alignItems: 'center' },
+  filterTabActive: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
+  filterTabText: { fontSize: 12.5, color: STEEL.sub, fontWeight: '700', textAlign: 'center' },
+  filterTabTextActive: { color: '#fff' },
 
   // Empty State
   emptyState: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32 },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: COLORS.white, marginTop: 16, marginBottom: 8 },
-  emptySubtitle: { fontSize: 14, color: COLORS.gray400, textAlign: 'center' },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: STEEL.text, marginTop: 14, marginBottom: 6 },
+  emptySubtitle: { fontSize: 13, color: STEEL.mute, textAlign: 'center', lineHeight: 19 },
 
-  // Section
-  section: { marginBottom: 24 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: COLORS.white, marginBottom: 12 },
+  // Sections — eyebrow + count, hairline between sections
+  section: { paddingVertical: 18 },
+  sectionRule: { borderTopWidth: 1, borderTopColor: STEEL.hair },
+  eyebrowRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 },
+  eyebrow: { color: '#e5e7eb', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  eyebrowNote: { color: STEEL.mute, fontSize: 11, fontWeight: '600' },
 
-  // Bulletin Card
-  bulletinCard: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 12, marginBottom: 12, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(168,85,247,0.3)' },
-  bulletinBorder: { width: 4 },
-  bulletinContent: { flex: 1, padding: 12 },
-  bulletinHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
-  bulletinIconBox: { width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(168,85,247,0.2)', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  bulletinHeaderText: { flex: 1 },
-  bulletinTitle: { fontSize: 16, fontWeight: '600', color: COLORS.white, marginBottom: 2 },
-  bulletinMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  bulletinMetaText: { fontSize: 11, color: COLORS.gray500 },
-  bulletinMetaDot: { fontSize: 11, color: COLORS.gray600, marginHorizontal: 4 },
-  pinnedBadge: { backgroundColor: 'rgba(155,221,255,0.2)', padding: 4, borderRadius: 4 },
-  categoryBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, marginBottom: 8 },
-  categoryBadgeText: { fontSize: 10, fontWeight: '600' },
-  bulletinDescriptionContainer: { marginBottom: 8 },
-  bulletinDescription: { fontSize: 14, color: COLORS.gray400, lineHeight: 20 },
-  readMoreText: { fontSize: 12, color: COLORS.primary, marginTop: 4, fontWeight: '500' },
+  // Resource row (shared by bulletin / report / file)
+  res: { paddingVertical: 14, borderTopWidth: 1, borderTopColor: STEEL.rule },
+  resFirst: { borderTopWidth: 0, paddingTop: 4 },
+  resTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  resIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#1b2430', borderWidth: 1, borderColor: '#2a3442', justifyContent: 'center', alignItems: 'center' },
+  resHeaderText: { flex: 1 },
+  resTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  resTitle: { fontSize: 14.5, fontWeight: '700', color: STEEL.text, lineHeight: 19, flexShrink: 1 },
+  resMeta: { fontSize: 11.5, color: STEEL.mute, marginTop: 3 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 9 },
+  tag: { borderWidth: 1, borderColor: STEEL.hair, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  tagText: { color: STEEL.sub, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
+
+  // Bulletin
+  categoryBadge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  categoryBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  bulletinDescriptionContainer: { marginTop: 8 },
+  bulletinDescription: { fontSize: 13, color: STEEL.sub, lineHeight: 19 },
+  readMoreText: { fontSize: 12.5, color: ICE, marginTop: 4, fontWeight: '700' },
   // Video Container (matching WorkoutLoggerScreen exactly)
-  videoContainer: { width: '100%', height: 200, marginTop: 12, borderRadius: 8, overflow: 'hidden', backgroundColor: '#000' },
+  videoContainer: { width: '100%', height: 200, marginTop: 12, borderRadius: 12, overflow: 'hidden', backgroundColor: STEEL.bg, borderWidth: 1, borderColor: STEEL.rule },
   video: { width: '100%', height: '100%' },
-  openLinkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: COLORS.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, marginTop: 12, alignSelf: 'flex-start' },
-  openLinkButtonText: { fontSize: 14, fontWeight: '600', color: COLORS.black },
-  groupBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
-  groupBadgeText: { fontSize: 11, color: COLORS.blue500 },
+  openLinkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(155,221,255,0.45)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, marginTop: 12, alignSelf: 'flex-start' },
+  openLinkButtonText: { fontSize: 12, fontWeight: '800', color: ICE },
+  groupBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
+  groupBadgeText: { fontSize: 11.5, color: STEEL.mute, fontWeight: '600' },
 
-  // Report Link Card
-  reportCard: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 12, marginBottom: 12, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(155,221,255,0.3)' },
-  reportBorder: { width: 4 },
-  reportContent: { flex: 1, padding: 12 },
-  reportHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
-  reportIconBox: { width: 48, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginRight: 12, shadowColor: '#9BDDFF', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
-  reportHeaderText: { flex: 1 },
-  reportTitleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  reportTitle: { fontSize: 17, fontWeight: '700', color: COLORS.white, flex: 1 },
-  reportBadge: { backgroundColor: 'rgba(155,221,255,0.2)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  reportBadgeText: { fontSize: 11, color: COLORS.primary, fontWeight: '500' },
-  reportDescription: { fontSize: 13, color: COLORS.gray400, marginTop: 2 },
-  reportMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  reportMetaText: { fontSize: 11, color: COLORS.gray500 },
-  reportMetaDot: { fontSize: 11, color: COLORS.gray600 },
-  sectionPillsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  sectionPill: { backgroundColor: 'rgba(155,221,255,0.15)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(155,221,255,0.3)' },
-  sectionPillText: { fontSize: 11, color: COLORS.primary, fontWeight: '500' },
-  reportButtonContainer: { flexDirection: 'row' },
-  reportButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  reportButtonText: { fontSize: 13, fontWeight: '600', color: COLORS.black },
+  // Report Link
+  reportDescription: { fontSize: 12.5, color: STEEL.sub, marginTop: 2 },
+  reportLink: { color: ICE, fontSize: 12.5, fontWeight: '800', marginTop: 10 },
 
   // File Card
-  fileCard: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 12, marginBottom: 12, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  filePreview: { width: 100, height: 100, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center' },
+  fileCard: { backgroundColor: STEEL.card, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: STEEL.rule },
+  filePreview: { width: '100%', height: 150, backgroundColor: '#141a22', justifyContent: 'center', alignItems: 'center' },
   fileImage: { width: '100%', height: '100%' },
   fileVideoPreview: { width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
   fileIconPreview: { justifyContent: 'center', alignItems: 'center' },
-  filePinnedBadge: { position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(155,221,255,0.3)', padding: 4, borderRadius: 4 },
-  fileInfo: { flex: 1, padding: 12 },
-  fileTitle: { fontSize: 14, fontWeight: '600', color: COLORS.white, marginBottom: 4 },
-  fileDescription: { fontSize: 12, color: COLORS.gray400, marginBottom: 6 },
-  fileMeta: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  fileMetaText: { fontSize: 10, color: COLORS.gray500 },
-  fileActions: { flexDirection: 'row', gap: 8 },
-  fileActionButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: 'rgba(155,221,255,0.1)', borderRadius: 6 },
-  fileActionText: { fontSize: 12, color: COLORS.primary },
+  filePinnedBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: '#1b2430', borderWidth: 1, borderColor: '#2a3442', padding: 5, borderRadius: 6 },
+  fileInfo: { paddingHorizontal: 12, paddingVertical: 10 },
+  fileTitle: { fontSize: 14, fontWeight: '700', color: STEEL.text },
+  fileDescription: { fontSize: 12, color: STEEL.mute, marginTop: 3 },
+  fileMeta: { flexDirection: 'row', gap: 4, marginTop: 3 },
+  fileMetaText: { fontSize: 10.5, color: STEEL.mute },
+  fileActions: { flexDirection: 'row', gap: 12, marginTop: 6 },
+  fileActionButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  fileActionText: { fontSize: 11.5, fontWeight: '700', color: ICE },
 
   // FAB Styles (matching DashboardScreen exactly)
   fabContainer: {
@@ -1122,9 +1058,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    shadowColor: '#9BDDFF',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -1132,6 +1068,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
+    backgroundColor: ICE,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1149,10 +1086,10 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   fabMenu: {
-    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    backgroundColor: STEEL.card,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: STEEL.hair,
     minWidth: 220,
     padding: 8,
   },
@@ -1191,12 +1128,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   fabMenuItemActive: {
-    backgroundColor: 'rgba(155, 221, 255, 0.2)',
+    backgroundColor: '#1b2430',
     borderWidth: 1,
-    borderColor: 'rgba(155, 221, 255, 0.3)',
+    borderColor: '#2a3442',
   },
   fabMenuLabelActive: {
-    color: '#9BDDFF',
+    color: ICE,
   },
   fabMenuIconContainer: {
     position: 'relative',
@@ -1228,7 +1165,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#9BDDFF',
+    backgroundColor: ICE,
     marginTop: 8,
   },
   fabMenuLabelBook: {
@@ -1240,7 +1177,7 @@ const styles = StyleSheet.create({
   // Image Modal
   imageModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    backgroundColor: 'rgba(0, 0, 0, 0.96)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1251,7 +1188,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: STEEL.card,
+    borderWidth: 1,
+    borderColor: STEEL.hair,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
