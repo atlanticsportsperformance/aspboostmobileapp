@@ -310,6 +310,7 @@ function AppContent() {
             <Stack.Screen name="CompletedWorkout" getComponent={() => require('./screens/CompletedWorkoutScreen').default} />
             <Stack.Screen name="Workload" getComponent={() => require('./screens/WorkloadScreen').default} />
             <Stack.Screen name="Messages" getComponent={() => require('./screens/MessagesScreen').default} />
+            <Stack.Screen name="Leaderboard" getComponent={() => require('./screens/LeaderboardScreen').default} />
             <Stack.Screen name="HittingPerformance" getComponent={() => require('./screens/HittingPerformanceScreen').default} />
             <Stack.Screen name="HittingSession" getComponent={() => require('./screens/HittingSessionScreen').default} />
             <Stack.Screen name="HittingTrends" getComponent={() => require('./screens/HittingTrendsScreen').default} />

@@ -173,3 +173,102 @@ export function daysAgoDate(days: number, now: Date = new Date()): string {
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
+
+// ─── Leaderboard ────────────────────────────────────────────────────────────
+// Cross-athlete rankings. Athletes and parents can't read other athletes' rows from the
+// view (RLS), so ranking goes through the get_leaderboard() RPC (migration 20261213120000),
+// which reads the same view (cached every 30 min) and returns only safe columns:
+// initials for other athletes unless the caller is staff. No device names.
+
+export type LeaderboardCategory = 'hitting' | 'mound' | 'jump';
+export type LeaderboardBoard =
+  | 'exit_velo' | 'bat_speed' | 'distance'
+  | 'mound_velo'
+  | 'jump_height' | 'peak_power' | 'power_per_lb';
+
+export interface LeaderboardBoardInfo {
+  board: LeaderboardBoard;
+  category: LeaderboardCategory;
+  label: string;          // chip label
+  eyebrow: string;        // "EXIT VELO"
+  unit: string;           // "mph"
+  emptyHint: string;      // what puts you on the board
+}
+
+export const LEADERBOARD_BOARDS: LeaderboardBoardInfo[] = [
+  { board: 'exit_velo', category: 'hitting', label: 'Exit velo', eyebrow: 'EXIT VELO', unit: 'mph', emptyHint: 'Your next tracked hitting session' },
+  { board: 'bat_speed', category: 'hitting', label: 'Bat speed', eyebrow: 'BAT SPEED', unit: 'mph', emptyHint: 'Your next tracked hitting session' },
+  { board: 'distance', category: 'hitting', label: 'Distance', eyebrow: 'DISTANCE', unit: 'ft', emptyHint: 'Your next tracked hitting session' },
+  { board: 'mound_velo', category: 'mound', label: 'Mound velo', eyebrow: 'MOUND VELO', unit: 'mph', emptyHint: 'Your next tracked bullpen' },
+  { board: 'jump_height', category: 'jump', label: 'Jump height', eyebrow: 'JUMP HEIGHT', unit: 'in', emptyHint: 'Your next jump test' },
+  { board: 'peak_power', category: 'jump', label: 'Peak power', eyebrow: 'PEAK POWER', unit: 'W', emptyHint: 'Your next jump test' },
+  { board: 'power_per_lb', category: 'jump', label: 'Power / lb', eyebrow: 'POWER / LB', unit: 'W/lb', emptyHint: 'Your next jump test' },
+];
+
+export const LEADERBOARD_CATEGORIES: { id: LeaderboardCategory; label: string }[] = [
+  { id: 'hitting', label: 'Hitting' },
+  { id: 'mound', label: 'Mound' },
+  { id: 'jump', label: 'Jump' },
+];
+
+export interface LeaderboardRow {
+  rank: number;
+  athleteId: string | null;   // null for other athletes unless the caller is staff
+  name: string;               // full name, or initials ("J. M.") for other athletes
+  classYear: number | null;
+  value: number;
+  recordedOn: string;         // YYYY-MM-DD
+  isMe: boolean;              // the caller's own athlete (or a parent's linked athlete)
+}
+
+export type LeaderboardWindow = 'all' | 'year' | '90d' | '30d';
+
+/** First YYYY-MM-DD a window covers (null = all time). */
+export function leaderboardSince(window: LeaderboardWindow, now: Date = new Date()): string | null {
+  if (window === 'all') return null;
+  if (window === '90d') return daysAgoDate(90, now);
+  if (window === '30d') return daysAgoDate(30, now);
+  return `${daysAgoDate(0, now).slice(0, 4)}-01-01`;
+}
+
+/** Class year: grad year, else from birth date (born Sep–Dec → one class later). Same rule as SQL athlete_class_year. */
+export function athleteClassYear(gradYear: number | null | undefined, dob: string | null | undefined): number | null {
+  if (gradYear) return gradYear;
+  if (!dob) return null;
+  const [y, m] = dob.split('-').map(Number);
+  if (!y || !m) return null;
+  return y + 18 + (m >= 9 ? 1 : 0);
+}
+
+/** The current high-school senior class (switches in July). */
+export function seniorClassYear(now: Date = new Date()): number {
+  const [y, m] = daysAgoDate(0, now).split('-').map(Number);
+  return m >= 7 ? y + 1 : y;
+}
+
+/** Ranked board, best per athlete. classMax null with classMin set = "and later". */
+export async function getLeaderboard(
+  supabase: SupabaseClient,
+  board: LeaderboardBoard,
+  opts: { since?: string | null; classMin?: number | null; classMax?: number | null } = {},
+): Promise<LeaderboardRow[]> {
+  const { data, error } = await supabase.rpc('get_leaderboard', {
+    p_board: board,
+    p_since: opts.since ?? null,
+    p_class_min: opts.classMin ?? null,
+    p_class_max: opts.classMax ?? null,
+  });
+  if (error) {
+    console.error(`[athleteMetrics] leaderboard ${board}:`, error.message);
+    throw new Error(error.message);
+  }
+  return (data ?? []).map((r: any) => ({
+    rank: Number(r.rank),
+    athleteId: r.athlete_id ?? null,
+    name: r.name ?? '',
+    classYear: r.class_year ?? null,
+    value: Number(r.value),
+    recordedOn: r.recorded_on,
+    isMe: !!r.is_me,
+  }));
+}

@@ -41,6 +41,15 @@ export default function CoachToolsScreen() {
           <Ionicons name="chevron-forward" size={18} color="rgba(155,221,255,0.7)" />
         </TouchableOpacity>
 
+        <TouchableOpacity style={[styles.tool, styles.toolCoverage]} onPress={() => navigation.navigate('Leaderboard')}>
+          <View style={[styles.toolIcon, styles.toolIconCoverage]}><Ionicons name="trophy" size={22} color="#9BDDFF" /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.toolTitle}>Leaderboard</Text>
+            <Text style={styles.toolDesc}>Hitting, mound velo and jump, ranked</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="rgba(155,221,255,0.7)" />
+        </TouchableOpacity>
+
         {showRackSetup && (
           <TouchableOpacity style={[styles.tool, styles.toolCoverage]} onPress={() => navigation.navigate('RackSetup')}>
             <View style={[styles.toolIcon, styles.toolIconCoverage]}><Ionicons name="barbell" size={22} color="#9BDDFF" /></View>
