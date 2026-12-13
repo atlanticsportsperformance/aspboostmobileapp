@@ -140,7 +140,7 @@ export default function EventRow({
 
       {/* Event details */}
       <View style={styles.centerSection}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={2}>
           {event.title}
         </Text>
         <Text style={styles.coachName} numberOfLines={1}>{event.coachName}</Text>
