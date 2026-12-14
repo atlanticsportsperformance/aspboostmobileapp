@@ -38,45 +38,9 @@ import {
 import { BAT_SPEED_NORMS, percentileFor, normalizePlayLevel, type Level } from '../lib/norms';
 import { glowColor, glowOpacity, softStroke } from '../lib/warmSafe';
 import { useTabBarPadding } from '../components/AthleteTabBar';
+import { getMetricValues } from '../lib/athleteMetrics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-// Supabase has a default 1000 row limit - this fetches ALL records with pagination
-const BATCH_SIZE = 1000;
-async function fetchAllPaginated<T>(
-  query: () => ReturnType<typeof supabase.from>,
-  selectColumns: string,
-  filters: { column: string; value: any }[],
-  orderColumn: string,
-  orderAscending: boolean = true
-): Promise<T[]> {
-  const allData: T[] = [];
-  let offset = 0;
-  let hasMore = true;
-
-  while (hasMore) {
-    let q = query().select(selectColumns);
-    for (const filter of filters) {
-      q = q.eq(filter.column, filter.value);
-    }
-    const { data, error } = await q
-      .order(orderColumn, { ascending: orderAscending })
-      .range(offset, offset + BATCH_SIZE - 1);
-
-    if (error) {
-      console.error('Pagination fetch error:', error);
-      break;
-    }
-    if (data && data.length > 0) {
-      allData.push(...(data as T[]));
-      offset += BATCH_SIZE;
-      hasMore = data.length === BATCH_SIZE;
-    } else {
-      hasMore = false;
-    }
-  }
-  return allData;
-}
 
 // Meaning colors for this screen
 const C = {
@@ -186,39 +150,18 @@ export default function HittingTrendsScreen({ navigation, route }: any) {
   async function fetchTrendsData(id: string, opts?: { silent?: boolean }) {
     if (!opts?.silent) setLoading(true);
 
-    interface BlastSwing {
-      bat_speed: number | null;
-      attack_angle: number | null;
-      connection_at_impact: number | null;
-      early_connection: number | null;
-      on_plane_efficiency: number | null;
-      recorded_date: string;
-    }
+    // Read from the one metric list (athlete_metric_values), per swing.
+    // Bat speed: Blast + Full Swing swings; swing-shape metrics come from Blast.
+    const [blastSpeed, fsSpeed, aa, cai, early, onPlane] = await Promise.all([
+      getMetricValues(supabase, id, 'bat_speed', { source: 'Blast' }),
+      getMetricValues(supabase, id, 'bat_speed', { source: 'Full Swing' }),
+      getMetricValues(supabase, id, 'attack_angle', { source: 'Blast' }),
+      getMetricValues(supabase, id, 'connection_at_impact', { source: 'Blast' }),
+      getMetricValues(supabase, id, 'early_connection', { source: 'Blast' }),
+      getMetricValues(supabase, id, 'on_plane_efficiency', { source: 'Blast' }),
+    ]);
 
-    interface FullSwingSession {
-      session_date: string;
-      avg_bat_speed: number | null;
-      max_bat_speed: number | null;
-      total_swings: number | null;
-    }
-
-    const blastSwings = await fetchAllPaginated<BlastSwing>(
-      () => supabase.from('blast_swings'),
-      'bat_speed, attack_angle, connection_at_impact, early_connection, on_plane_efficiency, recorded_date',
-      [{ column: 'athlete_id', value: id }],
-      'recorded_date',
-      true
-    );
-
-    const fullSwingSessions = await fetchAllPaginated<FullSwingSession>(
-      () => supabase.from('fullswing_sessions'),
-      'session_date, avg_bat_speed, max_bat_speed, total_swings',
-      [{ column: 'athlete_id', value: id }],
-      'session_date',
-      true
-    );
-
-    if ((!blastSwings || blastSwings.length === 0) && (!fullSwingSessions || fullSwingSessions.length === 0)) {
+    if (blastSpeed.length + fsSpeed.length + aa.length + cai.length + early.length === 0) {
       setAllSessionData([]);
       setLoading(false);
       return;
@@ -230,10 +173,6 @@ export default function HittingTrendsScreen({ navigation, route }: any) {
       connectionAtImpacts: number[];
       earlyConnections: number[];
       onPlane: number[];
-      fsSpeedSum: number; // Σ(avg × swings) across Full Swing sessions that day
-      fsSpeedWeight: number;
-      fsMax: number | null;
-      fsSwings: number;
     };
     const grouped: Record<string, Bucket> = {};
     const bucket = (date: string) =>
@@ -243,48 +182,21 @@ export default function HittingTrendsScreen({ navigation, route }: any) {
         connectionAtImpacts: [],
         earlyConnections: [],
         onPlane: [],
-        fsSpeedSum: 0,
-        fsSpeedWeight: 0,
-        fsMax: null,
-        fsSwings: 0,
       });
-    const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 
-    (blastSwings || []).forEach((swing) => {
-      const b = bucket(swing.recorded_date.split('T')[0]);
-      if (ok(swing.bat_speed) && swing.bat_speed > 0) b.batSpeeds.push(swing.bat_speed);
-      if (ok(swing.attack_angle)) b.attackAngles.push(swing.attack_angle);
-      if (ok(swing.connection_at_impact)) b.connectionAtImpacts.push(swing.connection_at_impact);
-      if (ok(swing.early_connection)) b.earlyConnections.push(swing.early_connection);
-      if (ok(swing.on_plane_efficiency)) b.onPlane.push(swing.on_plane_efficiency);
-    });
-
-    (fullSwingSessions || []).forEach((session) => {
-      const b = bucket(session.session_date.split('T')[0]);
-      const swings = session.total_swings ?? 0;
-      if (ok(session.avg_bat_speed) && session.avg_bat_speed > 0) {
-        const w = Math.max(1, swings);
-        b.fsSpeedSum += session.avg_bat_speed * w;
-        b.fsSpeedWeight += w;
-      }
-      if (ok(session.max_bat_speed)) b.fsMax = b.fsMax == null ? session.max_bat_speed : Math.max(b.fsMax, session.max_bat_speed);
-      b.fsSwings += swings;
-    });
+    [...blastSpeed, ...fsSpeed].forEach((p) => bucket(p.recorded_on).batSpeeds.push(p.value));
+    aa.forEach((p) => bucket(p.recorded_on).attackAngles.push(p.value));
+    cai.forEach((p) => bucket(p.recorded_on).connectionAtImpacts.push(p.value));
+    early.forEach((p) => bucket(p.recorded_on).earlyConnections.push(p.value));
+    onPlane.forEach((p) => bucket(p.recorded_on).onPlane.push(p.value));
 
     const trends: SessionData[] = Object.keys(grouped)
       .map((date) => {
         const b = grouped[date];
 
-        // Swing-count-weighted average across Blast + Full Swing (was Math.max of the two averages).
-        const blastSum = b.batSpeeds.reduce((s, v) => s + v, 0);
-        const totalW = b.batSpeeds.length + b.fsSpeedWeight;
-        const avgBatSpeed = totalW > 0 ? (blastSum + b.fsSpeedSum) / totalW : null;
-
-        const blastMax = b.batSpeeds.length ? Math.max(...b.batSpeeds) : null;
-        const maxCandidates = [blastMax, b.fsMax].filter(ok);
-        const maxBatSpeed = maxCandidates.length ? Math.max(...maxCandidates) : null;
-
-        const totalSwingCount = b.batSpeeds.length + b.fsSwings;
+        const avgBatSpeed = mean(b.batSpeeds);
+        const maxBatSpeed = b.batSpeeds.length ? Math.max(...b.batSpeeds) : null;
+        const totalSwingCount = b.batSpeeds.length;
 
         return {
           date,

@@ -3,6 +3,7 @@ import { View, Text, ScrollView, ActivityIndicator, StyleSheet, Dimensions, Refr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Line, Path, Circle, Rect, Text as SvgText, G } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
+import { getMetricValues } from '../lib/athleteMetrics';
 import {
   STEEL,
   fmt,
@@ -19,31 +20,6 @@ import { useTabBarPadding } from '../components/AthleteTabBar';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const ACCENT = STEEL.ice;
 const PITCH_ORDER = ['Fastball', 'Sinker', 'Cutter', 'Slider', 'Sweeper', 'Curveball', 'Changeup', 'Splitter', 'Other'];
-
-// Supabase caps responses at 1000 rows — page through everything.
-const BATCH_SIZE = 1000;
-async function fetchAllPaginated<T>(build: () => any): Promise<T[]> {
-  const out: T[] = [];
-  let offset = 0;
-  for (;;) {
-    const { data, error } = await build().range(offset, offset + BATCH_SIZE - 1);
-    if (error) {
-      console.error('Pagination fetch error:', error);
-      break;
-    }
-    if (!data || data.length === 0) break;
-    out.push(...(data as T[]));
-    if (data.length < BATCH_SIZE) break;
-    offset += BATCH_SIZE;
-  }
-  return out;
-}
-
-function chunk<T>(arr: T[], size = 200): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
-}
 
 interface TypeStat {
   maxVelo: number;
@@ -116,58 +92,35 @@ export default function PitchingTrendsScreen({ navigation, route }: any) {
   async function fetchTrendsData(id: string, opts?: { silent?: boolean }) {
     if (!opts?.silent) setLoading(true);
     try {
-      interface PitchRow {
-        session_id: number;
-        rel_speed: string | number | null;
-        tagged_pitch_type: string | null;
-        pitch_uid: string | null;
-      }
-      const pitches = await fetchAllPaginated<PitchRow>(() =>
-        supabase
-          .from('trackman_pitch_data')
-          .select('session_id, rel_speed, tagged_pitch_type, pitch_uid')
-          .eq('athlete_id', id)
-          .not('rel_speed', 'is', null)
-          .order('session_id', { ascending: true })
-      );
-      if (pitches.length === 0) {
+      // Read from the one metric list (athlete_metric_values): TrackMan pitches.
+      const [velos, stuffs] = await Promise.all([
+        getMetricValues(supabase, id, 'pitch_velo', { source: 'TrackMan' }),
+        getMetricValues(supabase, id, 'stuff_plus', { source: 'TrackMan' }),
+      ]);
+      if (velos.length === 0) {
         setAllSessionData([]);
         return;
       }
 
-      const sessionIds = [...new Set(pitches.map((p) => p.session_id).filter((v) => v != null))];
+      // Stuff+ rows carry no session, so they join to sessions by day.
+      const stuffByDay = new Map<string, number[]>();
+      stuffs.forEach((p) => {
+        if (Number.isFinite(p.value)) (stuffByDay.get(p.recorded_on) ?? stuffByDay.set(p.recorded_on, []).get(p.recorded_on)!).push(p.value);
+      });
+
       const sessionDate = new Map<number, string>();
-      for (const ids of chunk(sessionIds)) {
-        const { data } = await supabase.from('trackman_session').select('id, game_date_utc, created_at').in('id', ids);
-        (data || []).forEach((s: any) => {
-          const d = s.game_date_utc || s.created_at;
-          if (d) sessionDate.set(s.id, d);
-        });
-      }
-
-      const uids = [...new Set(pitches.map((p) => p.pitch_uid).filter((u): u is string => !!u))];
-      const stuffByUid = new Map<string, number>();
-      for (const ids of chunk(uids)) {
-        const { data } = await supabase.from('pitch_stuff_plus').select('pitch_uid, stuff_plus').in('pitch_uid', ids);
-        (data || []).forEach((r: any) => {
-          const v = Number(r.stuff_plus);
-          if (r.pitch_uid && Number.isFinite(v)) stuffByUid.set(r.pitch_uid, v);
-        });
-      }
-
       const bySession = new Map<number, { velos: Record<string, number[]>; stuff: number[] }>();
-      pitches.forEach((p) => {
-        const v = Number(p.rel_speed);
-        if (p.session_id == null || !Number.isFinite(v) || v <= 0) return;
-        const type = normalizePitchType(p.tagged_pitch_type);
-        let s = bySession.get(p.session_id);
+      velos.forEach((p) => {
+        const sessionId = Number(p.session_id);
+        if (p.session_id == null || !Number.isFinite(sessionId) || !(p.value > 0)) return;
+        const type = normalizePitchType(p.detail);
+        let s = bySession.get(sessionId);
         if (!s) {
-          s = { velos: {}, stuff: [] };
-          bySession.set(p.session_id, s);
+          s = { velos: {}, stuff: stuffByDay.get(p.recorded_on) ?? [] };
+          bySession.set(sessionId, s);
+          sessionDate.set(sessionId, `${p.recorded_on}T12:00:00`);
         }
-        (s.velos[type] ||= []).push(v);
-        const sp = p.pitch_uid ? stuffByUid.get(p.pitch_uid) : undefined;
-        if (sp != null) s.stuff.push(sp);
+        (s.velos[type] ||= []).push(p.value);
       });
 
       const result: SessionData[] = [];

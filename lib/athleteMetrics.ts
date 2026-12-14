@@ -94,7 +94,7 @@ export async function getMetricValues(
   supabase: SupabaseClient,
   athleteId: string,
   metric: MetricName,
-  opts: { since?: string; until?: string; detailIn?: string[] } = {},
+  opts: { since?: string; until?: string; detailIn?: string[]; detailLike?: string; source?: string } = {},
 ): Promise<MetricPoint[]> {
   const out: MetricPoint[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -106,6 +106,8 @@ export async function getMetricValues(
     if (opts.since) q = q.gte('recorded_on', opts.since);
     if (opts.until) q = q.lte('recorded_on', opts.until);
     if (opts.detailIn?.length) q = q.in('detail', opts.detailIn);
+    if (opts.detailLike) q = q.ilike('detail', `%${opts.detailLike}%`);
+    if (opts.source) q = q.eq('source', opts.source);
     const { data, error } = await q
       .order('recorded_on', { ascending: true })
       .order('source_row_id', { ascending: true })
