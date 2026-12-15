@@ -18,7 +18,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { getMetricBest, getMetricLatest } from '../lib/athleteMetrics';
+import { getMetricBest, getMetricLatest, getMetricValues } from '../lib/athleteMetrics';
 import { loadForceProfileMetrics } from '../lib/force-profile';
 import { performLogout } from '../lib/logout';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -1165,23 +1165,19 @@ export default function ParentDashboardScreen({ navigation }: any) {
   async function fetchBodyweightData(athleteIdParam: string) {
     try {
       // Latest two weigh-ins from any device (VALD jumps, ArmCare, ...).
-      const { data, error } = await supabase
-        .from('athlete_metric_values')
-        .select('value, recorded_on')
-        .eq('athlete_id', athleteIdParam)
-        .eq('metric', 'body_weight')
-        .order('recorded_on', { ascending: false })
-        .limit(2);
+      // Through the metrics door, never straight at the view: see lib/athleteMetrics.ts.
+      const points = await getMetricValues(supabase, athleteIdParam, 'body_weight');
+      const latest = points.slice(-2).reverse();   // points come back oldest first
 
-      if (error || !data || data.length === 0) {
+      if (latest.length === 0) {
         setBodyweightData(null);
         return;
       }
 
       setBodyweightData({
-        current: Number(data[0].value),
-        previous: data.length > 1 ? Number(data[1].value) : null,
-        date: `${data[0].recorded_on}T12:00:00`,
+        current: Number(latest[0].value),
+        previous: latest.length > 1 ? Number(latest[1].value) : null,
+        date: `${latest[0].recorded_on}T12:00:00`,
       });
     } catch {
       setBodyweightData(null);

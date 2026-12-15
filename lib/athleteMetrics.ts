@@ -2,6 +2,16 @@
  * One way to read any athlete metric, whatever device measured it.
  * Mirror of the web lib/metrics/athlete-metrics.ts: every read goes through the
  * athlete_metric_values view, which unions every device under shared metric names.
+ *
+ * NEVER query the view from here with .from(). Reads go through the SECURITY
+ * DEFINER doors in migration 20261215050000: athlete_metric_best / _latest /
+ * _points / _summary. The view unions 21 tables carrying ~150 RLS policies, and
+ * one cached plan for a direct read costs ~12.3 MB inside each of PostgREST's 40
+ * pooled backends (vs ~0.45 MB through a door). The trends screens fire six reads
+ * at once with different device filters; on 2026-12-14 that filled the database
+ * host's RAM and swap and froze the whole instance twice.
+ *
+ * Always pass EVERY RPC argument, null when unused: one fixed shape per door.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -29,9 +39,7 @@ export interface MetricBest {
   source: string;
 }
 
-const VIEW = 'athlete_metric_values';
 const PAGE = 1000;
-const COLS = 'value, recorded_on, source, session_id, source_row_id, detail';
 
 function toPoint(r: any): MetricPoint {
   return {
@@ -49,21 +57,19 @@ export async function getMetricBest(
   supabase: SupabaseClient,
   athleteId: string,
   metric: MetricName,
-  opts: { lowerIsBetter?: boolean } = {},
+  opts: { lowerIsBetter?: boolean; source?: string } = {},
 ): Promise<MetricBest | null> {
-  const { data, error } = await supabase
-    .from(VIEW)
-    .select('value, recorded_on, source')
-    .eq('athlete_id', athleteId)
-    .eq('metric', metric)
-    .order('value', { ascending: !!opts.lowerIsBetter })
-    .order('recorded_on', { ascending: false })
-    .limit(1);
+  const { data, error } = await supabase.rpc('athlete_metric_best', {
+    p_athlete_id: athleteId,
+    p_metric: metric,
+    p_source: opts.source ?? null,
+    p_lower_is_better: !!opts.lowerIsBetter,
+  });
   if (error) {
     console.error(`[athlete-metrics] best ${metric}:`, error.message);
     return null;
   }
-  const r = data?.[0];
+  const r = (data ?? [])[0];
   return r ? { value: Number(r.value), date: r.recorded_on, source: r.source } : null;
 }
 
@@ -72,20 +78,18 @@ export async function getMetricLatest(
   supabase: SupabaseClient,
   athleteId: string,
   metric: MetricName,
+  opts: { source?: string } = {},
 ): Promise<MetricBest | null> {
-  const { data, error } = await supabase
-    .from(VIEW)
-    .select('value, recorded_on, source')
-    .eq('athlete_id', athleteId)
-    .eq('metric', metric)
-    .order('recorded_on', { ascending: false })
-    .order('value', { ascending: false })
-    .limit(1);
+  const { data, error } = await supabase.rpc('athlete_metric_latest', {
+    p_athlete_id: athleteId,
+    p_metric: metric,
+    p_source: opts.source ?? null,
+  });
   if (error) {
     console.error(`[athlete-metrics] latest ${metric}:`, error.message);
     return null;
   }
-  const r = data?.[0];
+  const r = (data ?? [])[0];
   return r ? { value: Number(r.value), date: r.recorded_on, source: r.source } : null;
 }
 
@@ -97,21 +101,18 @@ export async function getMetricValues(
   opts: { since?: string; until?: string; detailIn?: string[]; detailLike?: string; source?: string } = {},
 ): Promise<MetricPoint[]> {
   const out: MetricPoint[] = [];
-  for (let from = 0; ; from += PAGE) {
-    let q = supabase
-      .from(VIEW)
-      .select(COLS)
-      .eq('athlete_id', athleteId)
-      .eq('metric', metric);
-    if (opts.since) q = q.gte('recorded_on', opts.since);
-    if (opts.until) q = q.lte('recorded_on', opts.until);
-    if (opts.detailIn?.length) q = q.in('detail', opts.detailIn);
-    if (opts.detailLike) q = q.ilike('detail', `%${opts.detailLike}%`);
-    if (opts.source) q = q.eq('source', opts.source);
-    const { data, error } = await q
-      .order('recorded_on', { ascending: true })
-      .order('source_row_id', { ascending: true })
-      .range(from, from + PAGE - 1);
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await supabase.rpc('athlete_metric_points', {
+      p_athlete_id: athleteId,
+      p_metrics: [metric],
+      p_since: opts.since ?? null,
+      p_until: opts.until ?? null,
+      p_details: opts.detailIn?.length ? opts.detailIn : null,
+      p_detail_like: opts.detailLike ?? null,
+      p_source: opts.source ?? null,
+      p_limit: PAGE,
+      p_offset: offset,
+    });
     if (error) {
       console.error(`[athlete-metrics] values ${metric}:`, error.message);
       break;
