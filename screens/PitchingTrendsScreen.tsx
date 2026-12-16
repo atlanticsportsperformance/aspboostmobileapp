@@ -92,7 +92,7 @@ export default function PitchingTrendsScreen({ navigation, route }: any) {
   async function fetchTrendsData(id: string, opts?: { silent?: boolean }) {
     if (!opts?.silent) setLoading(true);
     try {
-      // Read from the one metric list (athlete_metric_values): TrackMan pitches.
+      // Read from the one metric list (through the metric doors): TrackMan pitches.
       const [velos, stuffs] = await Promise.all([
         getMetricValues(supabase, id, 'pitch_velo', { source: 'TrackMan' }),
         getMetricValues(supabase, id, 'stuff_plus', { source: 'TrackMan' }),

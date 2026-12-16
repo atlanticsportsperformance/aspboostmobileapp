@@ -1,7 +1,7 @@
 /**
  * One way to read any athlete metric, whatever device measured it.
  * Mirror of the web lib/metrics/athlete-metrics.ts: every read goes through the
- * athlete_metric_values view, which unions every device under shared metric names.
+ * database's one metric list, which unions every device under shared metric names.
  *
  * NEVER query the view from here with .from(). Reads go through the SECURITY
  * DEFINER doors in migration 20261215050000: athlete_metric_best / _latest /

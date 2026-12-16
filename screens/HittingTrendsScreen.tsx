@@ -150,7 +150,7 @@ export default function HittingTrendsScreen({ navigation, route }: any) {
   async function fetchTrendsData(id: string, opts?: { silent?: boolean }) {
     if (!opts?.silent) setLoading(true);
 
-    // Read from the one metric list (athlete_metric_values), per swing.
+    // Read from the one metric list (through the metric doors), per swing.
     // Bat speed: Blast + Full Swing swings; swing-shape metrics come from Blast.
     const [blastSpeed, fsSpeed, aa, cai, early, onPlane] = await Promise.all([
       getMetricValues(supabase, id, 'bat_speed', { source: 'Blast' }),
