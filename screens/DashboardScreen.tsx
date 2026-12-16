@@ -20,7 +20,11 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase, recreateSupabaseClient } from '../lib/supabase';
-import { getMetricBest, getMetricLatest, getMetricValues } from '../lib/athleteMetrics';
+import { getMetricSummary, getMetricValues } from '../lib/athleteMetrics';
+import type { AthleteMetricSummary, MetricName } from '../lib/athleteMetrics';
+
+/** Every metric the home screen shows a PR or latest for -- fetched in one request. */
+const HOME_METRICS: readonly MetricName[] = ['pitch_velo', 'exit_velo', 'bat_speed', 'distance'];
 import { loadForceProfileMetrics } from '../lib/force-profile';
 import { performLogout } from '../lib/logout';
 import { getUnreadMessagesCount } from '../lib/unreadMessages';
@@ -1007,17 +1011,16 @@ export default function DashboardScreen({ navigation }: any) {
     return displayMap[key] || metric.replace('_trial_value', '').replace(/_/g, ' ');
   }
 
-  async function fetchHittingData(athleteIdParam: string) {
+  async function fetchHittingData(athleteIdParam: string, metrics: AthleteMetricSummary) {
     // Every device (Blast, HitTrax, Full Swing, mocap, ...) through the one metric list,
-    // so these match the web app exactly.
-    const [batBest, evBest, distBest, batLatest, evLatest, distLatest] = await Promise.all([
-      getMetricBest(supabase, athleteIdParam, 'bat_speed'),
-      getMetricBest(supabase, athleteIdParam, 'exit_velo'),
-      getMetricBest(supabase, athleteIdParam, 'distance'),
-      getMetricLatest(supabase, athleteIdParam, 'bat_speed'),
-      getMetricLatest(supabase, athleteIdParam, 'exit_velo'),
-      getMetricLatest(supabase, athleteIdParam, 'distance'),
-    ]);
+    // so these match the web app exactly. All six numbers come from the single summary
+    // request the caller already made.
+    const batBest = metrics.best('bat_speed');
+    const evBest = metrics.best('exit_velo');
+    const distBest = metrics.best('distance');
+    const batLatest = metrics.latest('bat_speed');
+    const evLatest = metrics.latest('exit_velo');
+    const distLatest = metrics.latest('distance');
 
     if (!batBest && !evBest && !distBest) {
       setHittingData(null);
@@ -1265,7 +1268,7 @@ export default function DashboardScreen({ navigation }: any) {
     });
   }
 
-  async function fetchPitchingData(athleteIdParam: string) {
+  async function fetchPitchingData(athleteIdParam: string, metrics: AthleteMetricSummary) {
     // Query TrackMan pitch data for velocity metrics.
     // Pitches (paginated) and stuff_plus grades are independent queries — fetch in parallel.
     // Narrow SELECT to only the fields actually consumed downstream.
@@ -1318,10 +1321,8 @@ export default function DashboardScreen({ navigation }: any) {
 
     if (!pitches || pitches.length === 0) {
       // No TrackMan sessions: still show velo measured by any other device.
-      const [best, latest] = await Promise.all([
-        getMetricBest(supabase, athleteIdParam, 'pitch_velo'),
-        getMetricLatest(supabase, athleteIdParam, 'pitch_velo'),
-      ]);
+      const best = metrics.best('pitch_velo');
+      const latest = metrics.latest('pitch_velo');
       setPitchingData(best ? {
         prs: { max_velo: { value: best.value, date: `${best.date}T12:00:00` } },
         latest: {
@@ -1350,8 +1351,9 @@ export default function DashboardScreen({ navigation }: any) {
       return;
     }
 
-    // All-time velo PR across every device (TrackMan, mocap, logged maxes).
-    const veloBest = await getMetricBest(supabase, athleteIdParam, 'pitch_velo');
+    // All-time velo PR across every device (TrackMan, mocap, logged maxes),
+    // from the summary the caller already fetched.
+    const veloBest = metrics.best('pitch_velo');
     const maxVelo = veloBest ? { value: veloBest.value, date: `${veloBest.date}T12:00:00` } : { value: 0, date: '' };
 
     // Get most recent session
@@ -2092,12 +2094,17 @@ export default function DashboardScreen({ navigation }: any) {
           setNewResourcesCount(newCount || 0);
         }
 
+        // Every PR and latest this screen shows, in ONE request. It used to ask for
+        // them one at a time -- nine round trips for nine numbers -- and overlapping
+        // page opens were enough to time the database out. See lib/athleteMetrics.ts.
+        const metrics = await getMetricSummary(supabase, athlete.id, HOME_METRICS);
+
         // Load all performance data in parallel for faster loading
         await Promise.all([
           fetchForceProfile(athlete.id, athlete.vald_profile_id, athlete.org_id),
-          fetchHittingData(athlete.id),
+          fetchHittingData(athlete.id, metrics),
           fetchArmCareData(athlete.id),
-          fetchPitchingData(athlete.id),
+          fetchPitchingData(athlete.id, metrics),
           fetchPredictions(athlete.id),
           fetchBodyweightData(athlete.id),
           fetchReminders(athlete.id),
