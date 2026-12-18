@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 
 /**
  * What the athlete tab bar needs to know to decide which menu items to show.
@@ -42,8 +42,6 @@ const EMPTY: AthleteTabsInfo = {
 interface Ctx {
   info: AthleteTabsInfo;
   setInfo: (info: AthleteTabsInfo) => void;
-  /** Dashboard registers its settings sheet opener here; More → Settings calls it. */
-  openSettingsRef: React.MutableRefObject<(() => void) | null>;
   /** True while the athlete tab bar is in charge (athlete stack); old floating menus hide. */
   tabsActive: boolean;
   setTabsActive: (on: boolean) => void;
@@ -56,11 +54,10 @@ const AthleteTabsContext = createContext<Ctx | null>(null);
 
 export function AthleteTabsProvider({ children }: { children: React.ReactNode }) {
   const [info, setInfo] = useState<AthleteTabsInfo>(EMPTY);
-  const openSettingsRef = useRef<(() => void) | null>(null);
   const [tabsActive, setTabsActive] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const value = useMemo(
-    () => ({ info, setInfo, openSettingsRef, tabsActive, setTabsActive, barHidden, setBarHidden }),
+    () => ({ info, setInfo, tabsActive, setTabsActive, barHidden, setBarHidden }),
     [info, tabsActive, barHidden],
   );
   return <AthleteTabsContext.Provider value={value}>{children}</AthleteTabsContext.Provider>;

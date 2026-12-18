@@ -41,11 +41,6 @@ import LogoLoader from '../components/LogoLoader';
 import BookingCancelSheet from '../components/dashboard/BookingCancelSheet';
 import { UpcomingPreview } from '../components/dashboard/feed/UpcomingPreview';
 import { DataFeed } from '../components/dashboard/feed/DataFeed';
-import {
-  onBluetoothStateChange,
-  openBluetoothSettings,
-  type BluetoothPermissionState,
-} from '../lib/ble/permissions';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { consumeWorkoutListDirty } from '../lib/workoutRefreshSignal';
@@ -557,18 +552,6 @@ export default function DashboardScreen({ navigation }: any) {
 
   // FAB menu state
 
-  // Settings dropdown state
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  // Live BLE adapter / permission state, surfaced as an inline status row
-  // inside the settings dropdown. We only subscribe while the dropdown is
-  // open so we don't keep a BleManager listener alive for nothing.
-  const [btState, setBtState] = useState<BluetoothPermissionState>('unknown');
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const unsub = onBluetoothStateChange(setBtState, true);
-    return unsub;
-  }, [settingsOpen]);
-
   // Expanded workout card state
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
 
@@ -606,8 +589,8 @@ export default function DashboardScreen({ navigation }: any) {
   const { isMember } = useAthleteLifecycle();
 
   // Feed the floating tab bar (App.tsx): which Data / More items this athlete
-  // gets, the More badge, and a way for More → Settings to open the sheet below.
-  const { info: tabsInfo, setInfo: setTabsInfo, openSettingsRef } = useAthleteTabs();
+  // gets, the More badge, and the More page's profile card.
+  const { info: tabsInfo, setInfo: setTabsInfo } = useAthleteTabs();
   // Keep the More page's waiver count when Home republishes the rest.
   const unsignedWaiversRef = useRef(0);
   unsignedWaiversRef.current = tabsInfo.unsignedWaivers;
@@ -628,12 +611,6 @@ export default function DashboardScreen({ navigation }: any) {
       positionLine: playLevel ?? '',
     });
   }, [setTabsInfo, athleteId, userId, isMember, hasPitchingData, armCareData, hittingData, forceProfile, valdProfileId, hasMocapData, unreadMessagesCount, newResourcesCount, athleteName, playLevel]);
-  useEffect(() => {
-    openSettingsRef.current = () => setSettingsOpen(true);
-    return () => {
-      openSettingsRef.current = null;
-    };
-  }, [openSettingsRef]);
 
   // Check if there are upcoming events (bookings in the future)
   const hasUpcomingEvents = useMemo(() => {
@@ -2293,11 +2270,6 @@ export default function DashboardScreen({ navigation }: any) {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1));
   }
 
-  async function handleLogout() {
-    await performLogout();
-    navigation.replace('Login', { skipAutoLogin: true });
-  }
-
   if (loading) {
     return (
       <LogoLoader />
@@ -2341,105 +2313,6 @@ export default function DashboardScreen({ navigation }: any) {
         </View>
       </Animated.View>
 
-      {/* Settings Dropdown Modal */}
-      <Modal
-        visible={settingsOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSettingsOpen(false)}
-      >
-        <Pressable
-          style={styles.settingsOverlay}
-          onPress={() => setSettingsOpen(false)}
-        >
-          <Pressable style={styles.settingsDropdown} onPress={(e) => e.stopPropagation()}>
-            {/* Header */}
-            <View style={styles.settingsDropdownHeader}>
-              <Text style={styles.settingsDropdownTitle}>Settings</Text>
-              <Text style={styles.settingsDropdownSubtitle}>Manage your account and preferences</Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.settingsMenuItem}
-              onPress={() => {
-                setSettingsOpen(false);
-                navigation.navigate('Profile');
-              }}
-            >
-              <Ionicons name="person-outline" size={20} color="#9CA3AF" />
-              <View style={styles.settingsMenuItemContent}>
-                <Text style={styles.settingsMenuLabel}>Profile</Text>
-                <Text style={styles.settingsMenuDescription}>View and edit your profile</Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.settingsMenuItem}
-              onPress={() => {
-                setSettingsOpen(false);
-                navigation.navigate('MembershipsPackages', { athleteId });
-              }}
-            >
-              <Ionicons name="card-outline" size={20} color="#9CA3AF" />
-              <View style={styles.settingsMenuItemContent}>
-                <Text style={styles.settingsMenuLabel}>Memberships & Packages</Text>
-                <Text style={styles.settingsMenuDescription}>Manage subscriptions and credits</Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.settingsMenuItem}
-              onPress={() => {
-                setSettingsOpen(false);
-                navigation.navigate('Billing');
-              }}
-            >
-              <Ionicons name="wallet-outline" size={20} color="#9CA3AF" />
-              <View style={styles.settingsMenuItemContent}>
-                <Text style={styles.settingsMenuLabel}>Billing & Payments</Text>
-                <Text style={styles.settingsMenuDescription}>Payment methods and transactions</Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.settingsMenuItem}
-              onPress={() => {
-                setSettingsOpen(false);
-                navigation.navigate('NotificationSettings');
-              }}
-            >
-              <Ionicons name="notifications-outline" size={20} color="#9CA3AF" />
-              <View style={styles.settingsMenuItemContent}>
-                <Text style={styles.settingsMenuLabel}>Notifications</Text>
-                <Text style={styles.settingsMenuDescription}>Email and reminder preferences</Text>
-              </View>
-            </TouchableOpacity>
-
-            <BluetoothStatusRow
-              state={btState}
-              onOpenSettings={() => {
-                setSettingsOpen(false);
-                openBluetoothSettings();
-              }}
-            />
-
-            <View style={styles.settingsDivider} />
-
-            <TouchableOpacity
-              style={styles.settingsMenuItem}
-              onPress={() => {
-                setSettingsOpen(false);
-                handleLogout();
-              }}
-            >
-              <Ionicons name="log-out-outline" size={20} color="#9CA3AF" />
-              <View style={styles.settingsMenuItemContent}>
-                <Text style={[styles.settingsMenuLabel, { color: '#EF4444' }]}>Sign Out</Text>
-              </View>
-            </TouchableOpacity>
-          </Pressable>
-        </Pressable>
-      </Modal>
 
       {viewMode === 'month' ? (
         <ScrollView
@@ -3224,47 +3097,6 @@ export default function DashboardScreen({ navigation }: any) {
       />
 
     </View>
-  );
-}
-
-// ─── Bluetooth inline status row (used inside Settings dropdown) ──────────
-interface BluetoothStatusRowProps {
-  state: BluetoothPermissionState;
-  onOpenSettings: () => void;
-}
-
-function BluetoothStatusRow({ state, onOpenSettings }: BluetoothStatusRowProps) {
-  // Map state → icon color, label, sublabel. The row is always tappable
-  // (deep-links to iOS Settings → Bluetooth) so the user has a single
-  // place to fix any of these states.
-  const tone = (() => {
-    switch (state) {
-      case 'on':
-        return { color: '#34D399', label: 'Bluetooth', sub: 'Ready' };
-      case 'off':
-        return { color: '#FBBF24', label: 'Bluetooth', sub: 'Off — tap to open Settings' };
-      case 'unauthorized':
-        return { color: '#F87171', label: 'Bluetooth', sub: 'Permission needed — tap to open Settings' };
-      case 'resetting':
-        return { color: '#9BDDFF', label: 'Bluetooth', sub: 'Resetting…' };
-      case 'unsupported':
-        return { color: '#9CA3AF', label: 'Bluetooth', sub: 'Not supported on this device' };
-      case 'native-missing':
-        return { color: '#9CA3AF', label: 'Bluetooth', sub: 'Unavailable in this build' };
-      case 'unknown':
-      default:
-        return { color: '#9CA3AF', label: 'Bluetooth', sub: 'Checking…' };
-    }
-  })();
-
-  return (
-    <TouchableOpacity style={styles.settingsMenuItem} onPress={onOpenSettings}>
-      <Ionicons name="bluetooth-outline" size={20} color={tone.color} />
-      <View style={styles.settingsMenuItemContent}>
-        <Text style={styles.settingsMenuLabel}>{tone.label}</Text>
-        <Text style={[styles.settingsMenuDescription, { color: tone.color }]}>{tone.sub}</Text>
-      </View>
-    </TouchableOpacity>
   );
 }
 
@@ -4302,67 +4134,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.4)',
-  },
-  // Settings dropdown styles
-  settingsOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  settingsDropdown: {
-    position: 'absolute',
-    top: 100,
-    right: 16,
-    backgroundColor: '#0A0A0A',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    minWidth: 280,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 20,
-  },
-  settingsDropdownHeader: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-  },
-  settingsDropdownTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  settingsDropdownSubtitle: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  settingsMenuItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  settingsMenuItemContent: {
-    flex: 1,
-  },
-  settingsMenuLabel: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '500',
-  },
-  settingsMenuDescription: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  settingsDivider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    marginVertical: 4,
   },
 });

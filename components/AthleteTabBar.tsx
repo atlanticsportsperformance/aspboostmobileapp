@@ -7,11 +7,12 @@ import { CommonActions, type NavigationContainerRef } from '@react-navigation/na
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { FABSheet, type FABMenuItem } from './FABMenu';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+import { moreBadgeCount } from '../lib/moreScreen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
- * Athlete tab bar: Home · Book · Data · Mocap · More.
- * Mockup: docs/mockups/boost-ios-tabs.html (spec docs/superpowers/specs/2026-12-09-ios-tab-bar-design.md).
+ * Athlete tab bar: Home · Data · Book (raised center) · Mocap · More.
+ * More opens the full More page (spec docs/superpowers/specs/2026-12-17-ios-nav-more-page-design.md).
  *
  * It floats over the root stack instead of being a tab navigator, so every
  * route name, push-notification target and back gesture stays as it was.
@@ -46,7 +47,7 @@ const DATA_ROUTES = new Set([
 ]);
 const MORE_ROUTES = new Set([
   'Messages', 'Workload', 'ArmCareHub', 'ArmCare', 'ArmCareWizard', 'Resources', 'Leaderboard',
-  'Profile', 'NotificationSettings', 'MembershipsPackages', 'Billing', 'Waivers', 'CompletedWorkout',
+  'Profile', 'NotificationSettings', 'MembershipsPackages', 'Billing', 'Waivers', 'CompletedWorkout', 'More',
 ]);
 
 /**
@@ -114,8 +115,8 @@ export default function AthleteTabBar({
   compact: SharedValue<number>;
   onExpand: () => void;
 }) {
-  const { info, openSettingsRef } = useAthleteTabs();
-  const [menu, setMenu] = useState<'data' | 'more' | null>(null);
+  const { info } = useAthleteTabs();
+  const [menu, setMenu] = useState<'data' | null>(null);
 
   const bottom = barBottom(bottomInset);
   const barAnim = useAnimatedStyle(() => {
@@ -136,6 +137,10 @@ export default function AthleteTabBar({
   const iconAnim = useAnimatedStyle(() => ({
     marginBottom: 3 * (1 - compact.value),
     transform: [{ scale: 1 - 0.09 * compact.value }],
+  }));
+  // Book sits raised above the bar; it settles flat into the slim pill while scrolling.
+  const bookLift = useAnimatedStyle(() => ({
+    transform: [{ translateY: -16 * (1 - compact.value) }, { scale: 1 - 0.3 * compact.value }],
   }));
   const labelAnim = useAnimatedStyle(() => ({
     height: 13 * (1 - compact.value),
@@ -171,40 +176,18 @@ export default function AthleteTabBar({
       : []),
   ];
 
-  const moreItems: FABMenuItem[] = [
-    { id: 'messages', label: 'Messages', icon: 'chatbubble', badge: info.unreadMessages, onPress: () => goTab('Messages') },
-    ...(info.isMember
-      ? [{ id: 'workload', label: 'Workload', icon: 'chart-bell-curve-cumulative', iconFamily: 'material-community' as const, onPress: () => goTab('Workload') }]
-      : []),
-    ...(info.hasArmCareData || info.isMember
-      ? [{ id: 'armcare', label: 'Arm Care', icon: 'arm-flex', iconFamily: 'material-community' as const, onPress: () => goTab('ArmCareHub', { athleteId }) }]
-      : []),
-    { id: 'resources', label: 'Notes/Resources', icon: 'document-text', badge: info.newResources, onPress: () => goTab('Resources', { athleteId, userId }) },
-    { id: 'leaderboard', label: 'Leaderboard', icon: 'trophy', onPress: () => goTab('Leaderboard') },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: 'settings',
-      onPress: () => {
-        goTab('Dashboard');
-        // Let the stack settle on Home before its settings sheet opens.
-        setTimeout(() => openSettingsRef.current?.(), 350);
-      },
-    },
-  ];
-
-  const moreBadge = info.unreadMessages + info.newResources;
+  const moreBadge = moreBadgeCount(info.unreadMessages, info.newResources, info.unsignedWaivers);
   const routeTab = tabForRoute(currentRoute);
   const active: TabId = menu ?? routeTab;
 
   const tabs: { id: TabId; label: string; on: string; off: string; onPress: () => void; badge?: number }[] = [
     { id: 'home', label: 'Home', on: 'home', off: 'home-outline', onPress: () => goTab('Dashboard') },
-    { id: 'book', label: 'Book', on: 'calendar', off: 'calendar-outline', onPress: () => goTab('Booking') },
     { id: 'data', label: 'Data', on: 'stats-chart', off: 'stats-chart-outline', onPress: () => setMenu('data') },
+    { id: 'book', label: 'Book', on: 'calendar', off: 'calendar', onPress: () => goTab('Booking') },
     ...(info.hasMocapData
       ? [{ id: 'mocap' as const, label: 'Mocap', on: 'body', off: 'body-outline', onPress: () => goTab('MocapSessions', { athleteId }) }]
       : []),
-    { id: 'more', label: 'More', on: 'ellipsis-horizontal', off: 'ellipsis-horizontal', onPress: () => setMenu('more'), badge: moreBadge },
+    { id: 'more', label: 'More', on: 'ellipsis-horizontal', off: 'ellipsis-horizontal', onPress: () => goTab('More'), badge: moreBadge },
   ];
 
   // Hold the bar until Home has loaded the athlete, so no menu opens with an empty id.
@@ -218,6 +201,29 @@ export default function AthleteTabBar({
         </Animated.View>
         {tabs.map((t) => {
           const isOn = t.id === active;
+          if (t.id === 'book') {
+            return (
+              <AnimatedTouchable
+                key={t.id}
+                style={[styles.tab, tabAnim]}
+                onPress={() => {
+                  onExpand();
+                  t.onPress();
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isOn }}
+                accessibilityLabel={t.label}
+              >
+                <Animated.View style={[styles.bookCircle, isOn && styles.bookCircleOn, bookLift]}>
+                  <Ionicons name="calendar" size={24} color="#000" />
+                </Animated.View>
+                <Animated.Text numberOfLines={1} style={[styles.label, styles.bookLabel, labelAnim]}>
+                  {t.label}
+                </Animated.Text>
+              </AnimatedTouchable>
+            );
+          }
           return (
             <AnimatedTouchable
               key={t.id}
@@ -247,7 +253,6 @@ export default function AthleteTabBar({
         })}
       </Animated.View>
       <FABSheet isOpen={menu === 'data'} onClose={() => setMenu(null)} items={dataItems} align="center" />
-      <FABSheet isOpen={menu === 'more'} onClose={() => setMenu(null)} items={moreItems} />
     </>
   );
 }
@@ -280,6 +285,24 @@ const styles = StyleSheet.create({
     minWidth: 58,
   },
   tabOn: { backgroundColor: 'rgba(155,221,255,0.13)' },
+  bookCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginTop: -14,
+    marginBottom: -12,
+    backgroundColor: '#9BDDFF',
+    borderWidth: 3,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#9BDDFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+  },
+  bookCircleOn: { backgroundColor: '#C9EEFF' },
+  bookLabel: { color: '#9BDDFF' },
   icon: { height: 24, lineHeight: 24 },
   label: { fontSize: 10, fontWeight: '600', color: '#6B7280' },
   labelOn: { color: '#9BDDFF' },
