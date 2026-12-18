@@ -29,3 +29,29 @@ describe('athlete tab bar — Home · Data · Book · Mocap · More', () => {
     expect(read('contexts/AthleteTabsContext.tsx')).not.toContain('openSettingsRef');
   });
 });
+
+describe('Book is a normal tab; detail screens hide the bar', () => {
+  const S = read('components/AthleteTabBar.tsx');
+
+  it('Book has no raised circle', () => {
+    expect(S).not.toContain('bookCircle');
+    expect(S).not.toContain('bookLift');
+    expect(S).not.toContain("t.id === 'book'");
+  });
+
+  it('drill-down detail screens with their own back button hide the bar', () => {
+    const { showsAthleteTabBar } = require('../lib/athleteTabRoutes');
+    for (const r of ['MocapPitchDetail', 'PitchingSession', 'PitchingTrends', 'HittingSession', 'HittingTrends',
+      'BattedBallTrends', 'PairedDataTrends', 'TestDetail', 'CompletedWorkout', 'ArmCare']) {
+      expect(showsAthleteTabBar(r)).toBe(false);
+    }
+    for (const r of ['Dashboard', 'Booking', 'MocapSessions', 'More', 'Performance', 'PitchingHub',
+      'HittingPerformance', 'ForceProfile', 'Messages', 'Billing', 'Profile']) {
+      expect(showsAthleteTabBar(r)).toBe(true);
+    }
+  });
+
+  it('screens only pad for the bar where it shows', () => {
+    expect(S).toMatch(/useTabBarPadding[\s\S]{0,400}showsAthleteTabBar\(/);
+  });
+});

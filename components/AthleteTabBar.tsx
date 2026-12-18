@@ -8,10 +8,12 @@ import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react
 import { FABSheet, type FABMenuItem } from './FABMenu';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
 import { moreBadgeCount } from '../lib/moreScreen';
+import { showsAthleteTabBar } from '../lib/athleteTabRoutes';
+import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
- * Athlete tab bar: Home · Data · Book (raised center) · Mocap · More.
+ * Athlete tab bar: Home · Data · Book · Mocap · More.
  * More opens the full More page (spec docs/superpowers/specs/2026-12-17-ios-nav-more-page-design.md).
  *
  * It floats over the root stack instead of being a tab navigator, so every
@@ -20,25 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  * so the home feed stays mounted and does not reload.
  */
 
-/**
- * The bar shows on every athlete screen except these: before sign-in, and the
- * focused flows where leaving mid-way would lose work (live workout logging,
- * the Activ5 arm care exam, rack mode).
- */
-const NO_TAB_BAR_ROUTES = new Set([
-  'Loading',
-  'Login',
-  'UpdatePassword',
-  'WorkoutLogger',
-  'ArmCareWizard',
-  'RackSetup',
-  'RackMode',
-  'RackPinExit',
-]);
-
-export function showsAthleteTabBar(routeName: string) {
-  return !!routeName && !NO_TAB_BAR_ROUTES.has(routeName);
-}
+export { showsAthleteTabBar } from '../lib/athleteTabRoutes';
 
 const DATA_ROUTES = new Set([
   'Performance', 'PitchingHub', 'PitchingPerformance', 'PitchingSession', 'PitchingTrends',
@@ -58,7 +42,8 @@ const MORE_ROUTES = new Set([
 export function useTabBarPadding(): { paddingBottom: number } | null {
   const { tabsActive } = useAthleteTabs();
   const insets = useSafeAreaInsets();
-  return tabsActive ? { paddingBottom: athleteTabBarSpace(insets.bottom) + 8 } : null;
+  const route = useRoute();
+  return tabsActive && showsAthleteTabBar(route.name) ? { paddingBottom: athleteTabBarSpace(insets.bottom) + 8 } : null;
 }
 
 /** Space a screen must leave at the bottom so the bar never covers it. */
@@ -138,10 +123,6 @@ export default function AthleteTabBar({
     marginBottom: 3 * (1 - compact.value),
     transform: [{ scale: 1 - 0.09 * compact.value }],
   }));
-  // Book sits raised above the bar; it settles flat into the slim pill while scrolling.
-  const bookLift = useAnimatedStyle(() => ({
-    transform: [{ translateY: -16 * (1 - compact.value) }, { scale: 1 - 0.3 * compact.value }],
-  }));
   const labelAnim = useAnimatedStyle(() => ({
     height: 13 * (1 - compact.value),
     opacity: interpolate(compact.value, [0, 0.6], [1, 0], 'clamp'),
@@ -183,7 +164,7 @@ export default function AthleteTabBar({
   const tabs: { id: TabId; label: string; on: string; off: string; onPress: () => void; badge?: number }[] = [
     { id: 'home', label: 'Home', on: 'home', off: 'home-outline', onPress: () => goTab('Dashboard') },
     { id: 'data', label: 'Data', on: 'stats-chart', off: 'stats-chart-outline', onPress: () => setMenu('data') },
-    { id: 'book', label: 'Book', on: 'calendar', off: 'calendar', onPress: () => goTab('Booking') },
+    { id: 'book', label: 'Book', on: 'calendar', off: 'calendar-outline', onPress: () => goTab('Booking') },
     ...(info.hasMocapData
       ? [{ id: 'mocap' as const, label: 'Mocap', on: 'body', off: 'body-outline', onPress: () => goTab('MocapSessions', { athleteId }) }]
       : []),
@@ -201,29 +182,6 @@ export default function AthleteTabBar({
         </Animated.View>
         {tabs.map((t) => {
           const isOn = t.id === active;
-          if (t.id === 'book') {
-            return (
-              <AnimatedTouchable
-                key={t.id}
-                style={[styles.tab, tabAnim]}
-                onPress={() => {
-                  onExpand();
-                  t.onPress();
-                }}
-                activeOpacity={0.8}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isOn }}
-                accessibilityLabel={t.label}
-              >
-                <Animated.View style={[styles.bookCircle, isOn && styles.bookCircleOn, bookLift]}>
-                  <Ionicons name="calendar" size={24} color="#000" />
-                </Animated.View>
-                <Animated.Text numberOfLines={1} style={[styles.label, styles.bookLabel, labelAnim]}>
-                  {t.label}
-                </Animated.Text>
-              </AnimatedTouchable>
-            );
-          }
           return (
             <AnimatedTouchable
               key={t.id}
@@ -285,24 +243,6 @@ const styles = StyleSheet.create({
     minWidth: 58,
   },
   tabOn: { backgroundColor: 'rgba(155,221,255,0.13)' },
-  bookCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    marginTop: -14,
-    marginBottom: -12,
-    backgroundColor: '#9BDDFF',
-    borderWidth: 3,
-    borderColor: '#000',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#9BDDFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-  },
-  bookCircleOn: { backgroundColor: '#C9EEFF' },
-  bookLabel: { color: '#9BDDFF' },
   icon: { height: 24, lineHeight: 24 },
   label: { fontSize: 10, fontWeight: '600', color: '#6B7280' },
   labelOn: { color: '#9BDDFF' },
