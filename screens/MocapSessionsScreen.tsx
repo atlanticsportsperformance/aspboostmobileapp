@@ -1,9 +1,10 @@
 /**
  * MocapSessionsScreen (route MocapSessions) — Steel layout: category chips,
- * latest assessment ring, and the session list.
+ * and one row per session (best speed, throw/swing count). Tapping a row opens
+ * the session's detail screen, where the athlete switches between takes.
  *
- * Data: lib/mocap/api fetchMocapSessions returns one row per session with its
- * highlight pitch only — no per-session throw counts, so none are shown.
+ * Data: lib/mocap/api fetchMocapSessions — one row per session with its
+ * highlight and (newer API) every take, which is where the counts come from.
  */
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import {
@@ -19,17 +20,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import Svg, { Circle } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { getOrgIdForAthlete } from '../lib/orgSecurity';
 import { fetchMocapSessions, type MocapPitch, type MocapSession } from '../lib/mocap/api';
 import FABMenu from '../components/FABMenu';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { STEEL, fmt, Section, ScreenHeader, steelStyles } from '../components/hitting/steel';
-import { isWarm, softFill, softStroke } from '../lib/warmSafe';
+import { sessionSummary } from '../lib/mocap/sessionSummary';
 import { useTabBarPadding } from '../components/AthleteTabBar';
 
-const ACCENT = STEEL.purple;
+const ACCENT = '#9BDDFF';
 const PAGE = 20;
 
 // ─── Category metadata ────────────────────────────────────────────────────
@@ -45,10 +45,10 @@ type CategoryMeta = {
 };
 
 const CATEGORY_META: Record<string, CategoryMeta> = {
-  baseball_pitching: { label: 'Pitching', short: 'Pitching', sport: 'Baseball', icon: 'baseball', accent: '#9BDDFF', layout: 'pitching' },
-  baseball_hitting: { label: 'Hitting', short: 'Hitting', sport: 'Baseball', icon: 'baseball-bat', accent: '#FBBF24', layout: 'hitting' },
-  softball_pitching: { label: 'Pitching', short: 'Pitching', sport: 'Softball', icon: 'baseball', accent: '#FFD58A', layout: 'pitching' },
-  softball_hitting: { label: 'Hitting', short: 'Hitting', sport: 'Softball', icon: 'baseball-bat', accent: '#A7F3D0', layout: 'hitting' },
+  baseball_pitching: { label: 'Pitching', short: 'Pitching', sport: 'Baseball', icon: 'baseball', accent: ACCENT, layout: 'pitching' },
+  baseball_hitting: { label: 'Hitting', short: 'Hitting', sport: 'Baseball', icon: 'baseball-bat', accent: ACCENT, layout: 'hitting' },
+  softball_pitching: { label: 'Pitching', short: 'Pitching', sport: 'Softball', icon: 'baseball', accent: ACCENT, layout: 'pitching' },
+  softball_hitting: { label: 'Hitting', short: 'Hitting', sport: 'Softball', icon: 'baseball-bat', accent: ACCENT, layout: 'hitting' },
 };
 
 const FALLBACK_META: CategoryMeta = {
@@ -96,12 +96,6 @@ const dateMs = (s: MocapSession) => sessionDate(s)?.getTime() ?? 0;
 const fmtDate = (d: Date | null, withYear = true) =>
   d ? d.toLocaleDateString('en-US', withYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' }) : 'Undated session';
 
-/** Pitching sessions show release velo; hitting shows bat speed. */
-function topSpeed(s: MocapSession): { value: number | null; label: string } {
-  const p = s.mocap_pitches;
-  if (metaFor(s.category).layout === 'hitting') return { value: p?.bat_speed_mph ?? null, label: 'BAT MPH' };
-  return { value: p?.velocity_mph ?? null, label: 'MPH' };
-}
 
 function sideTag(s: MocapSession, athleteBats: string | null): string | null {
   if (metaFor(s.category).layout === 'hitting') {
@@ -301,8 +295,6 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
 
   const displayedSessions = filteredSessions.slice(0, displayedCount);
 
-  // Latest assessment = newest session (in the active filter) with a highlight.
-  const latest = useMemo(() => filteredSessions.find((s) => s.mocap_pitches) ?? null, [filteredSessions]);
 
   // Opens the session's highlight, or a chosen take; either way the detail screen gets every take.
   const openSession = (session: MocapSession, take?: MocapPitch) => {
@@ -330,8 +322,8 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
     );
   }
 
-  const latestMeta = latest ? metaFor(latest.category) : null;
-  const latestSpeed = latest ? topSpeed(latest) : null;
+  const pitchCount = sessions.filter((x) => metaFor(x.category).layout === 'pitching').length;
+  const hitCount = sessions.length - pitchCount;
 
   return (
     <View style={[steelStyles.screen, { paddingTop: insets.top }]}>
@@ -345,9 +337,11 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
       >
         <ScreenHeader
           title="Motion Capture"
-          // Throw/swing counts aren't in the sessions API (highlight pitch
-          // only), so the subtitle shows session count alone.
-          subtitle={`${sessions.length.toLocaleString()} session${sessions.length !== 1 ? 's' : ''}`}
+          subtitle={[
+            `${sessions.length.toLocaleString()} session${sessions.length !== 1 ? 's' : ''}`,
+            pitchCount && hitCount ? `${pitchCount} pitching` : null,
+            pitchCount && hitCount ? `${hitCount} hitting` : null,
+          ].filter(Boolean).join(' · ')}
           onBack={() => navigation.goBack()}
         />
 
@@ -369,7 +363,6 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
                       label={meta.sport && visibleSports(visibleCategories) > 1 ? `${meta.sport} ${meta.label}` : meta.label}
                       count={categoryCounts.get(cat) ?? 0}
                       active={activeCategory === cat}
-                      accent={meta.accent}
                       onPress={() => { setActiveCategory(cat); setDisplayedCount(PAGE); }}
                     />
                   );
@@ -378,83 +371,42 @@ export default function MocapSessionsScreen({ navigation, route }: any) {
             </Section>
           )}
 
-          {latest && latestMeta && latestSpeed && (
-            <Section first={visibleCategories.length <= 1} title="LATEST ASSESSMENT" right="Open ›" rightColor={ACCENT} onRight={() => openSession(latest)}>
-              <TouchableOpacity activeOpacity={0.7} onPress={() => openSession(latest)} style={styles.latestRow}>
-                {/* TODO(mocap-report): ring should show the composite score +
-                    tier from components/mocap/report useMocapScores(detail)
-                    once that module lands; until then it shows the highlight's
-                    velo / bat speed only — no fabricated score. */}
-                <Ring color={latestMeta.accent}>
-                  <Text style={styles.ringValue}>{fmt(latestSpeed.value)}</Text>
-                  <Text style={styles.ringUnit}>{latestSpeed.label}</Text>
-                </Ring>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.latestTitle}>{latestMeta.layout === 'hitting' ? 'Highlight swing' : 'Highlight throw'}</Text>
-                  <Text style={styles.latestMeta}>
-                    {[
-                      fmtDate(sessionDate(latest), false),
-                      latest.mocap_pitches?.pitch_type || null,
-                      latestSpeed.value != null ? `${fmt(latestSpeed.value)} ${latestMeta.layout === 'hitting' ? 'mph bat' : 'mph'}` : null,
-                    ].filter(Boolean).join(' · ')}
-                  </Text>
-                  <Text style={[styles.latestTag, { color: latestMeta.accent }]}>
-                    {[latestMeta.short.toUpperCase(), sideTag(latest, athleteBats)].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </Section>
-          )}
 
           <Section
-            first={visibleCategories.length <= 1 && !latest}
+            first={visibleCategories.length <= 1}
             title={activeCategory === 'all' ? 'SESSIONS' : metaFor(activeCategory).label.toUpperCase()}
             right={`${filteredSessions.length} session${filteredSessions.length !== 1 ? 's' : ''}`}
           >
             {displayedSessions.length > 0 ? (
-              displayedSessions.map((session, idx) => {
-                const pitch = session.mocap_pitches;
-                const meta = metaFor(session.category);
-                const speed = topSpeed(session);
-                const side = sideTag(session, athleteBats);
-                const hit = meta.layout === 'hitting';
-                const takes = session.takes ?? [];
-                return (
-                  <React.Fragment key={`${session.id}-${pitch?.id || idx}`}>
-                  <TouchableOpacity
-                    style={styles.sessRow}
-                    activeOpacity={0.7}
-                    onPress={() => openSession(session)}
-                  >
-                    <View style={[styles.sessBar, { backgroundColor: meta.accent }]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.sessDate}>
-                        {fmtDate(sessionDate(session))}
-                        <Text style={styles.sessInline}>
-                          {'  '}· {meta.short}{side ? ` · ${side}` : ''}
-                        </Text>
-                      </Text>
-                      <Text style={styles.sessMeta}>
-                        {[
-                          pitch?.pitch_type ? pitch.pitch_type.toUpperCase() : null,
-                          pitch ? `${hit ? 'SWING' : 'THROW'} #${pitch.pitch_number}` : null,
-                          takes.length > 1 ? `${takes.length} ${hit ? 'SWINGS' : 'THROWS'}` : null,
-                        ].filter(Boolean).join(' · ') || meta.sport.toUpperCase()}
-                      </Text>
-                    </View>
-                    {pitch?.r2_video_key ? (
-                      <View style={[styles.clipPill, { borderColor: softStroke(meta.accent, '59'), backgroundColor: softFill(meta.accent, '14') }]}>
-                        <Text style={[styles.clipText, { color: meta.accent }]}>▶ VIDEO</Text>
+              <View style={styles.list}>
+                {displayedSessions.map((session, idx) => {
+                  const meta = metaFor(session.category);
+                  const side = sideTag(session, athleteBats);
+                  const sum = sessionSummary(session);
+                  const kind = meta.sport ? `${meta.sport} ${meta.label.toLowerCase()}` : meta.label;
+                  return (
+                    <TouchableOpacity
+                      key={`${session.id}-${session.mocap_pitches?.id || idx}`}
+                      style={[styles.sessRow, idx > 0 && styles.sessRule]}
+                      activeOpacity={0.7}
+                      onPress={() => openSession(session)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${fmtDate(sessionDate(session))}, ${kind}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.sessDate}>{fmtDate(sessionDate(session))}</Text>
+                        <Text style={styles.sessKind}>{[kind, side].filter(Boolean).join(' · ')}</Text>
+                        {sum.count ? <Text style={styles.sessCount}>{sum.count}</Text> : null}
                       </View>
-                    ) : null}
-                    <View style={styles.sessStat}>
-                      <Text style={[styles.sessStatValue, { color: speed.value == null ? STEEL.past : meta.accent }]}>{fmt(speed.value)}</Text>
-                      <Text style={styles.sessStatLabel}>{speed.label}</Text>
-                    </View>
-                  </TouchableOpacity>
-                  </React.Fragment>
-                );
-              })
+                      <View style={styles.sessStat}>
+                        <Text style={[styles.sessStatValue, sum.best == null && { color: STEEL.past }]}>{fmt(sum.best)}</Text>
+                        {sum.unit ? <Text style={styles.sessStatLabel}>{sum.unit}</Text> : null}
+                      </View>
+                      <Ionicons name="chevron-forward" size={16} color={STEEL.mute} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             ) : (
               <View style={styles.emptyState}>
                 <Ionicons name="body-outline" size={40} color={STEEL.past} />
@@ -503,46 +455,20 @@ function visibleSports(cats: string[]): number {
   return new Set(cats.map((c) => metaFor(c).sport).filter(Boolean)).size;
 }
 
-function Chip({ label, count, active, accent, onPress }: { label: string; count: number; active: boolean; accent?: string; onPress: () => void }) {
+function Chip({ label, count, active, onPress }: { label: string; count: number; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && styles.chipOn, active && accent ? { borderColor: softStroke(accent, '66') } : null]}
+      style={[styles.chip, active && styles.chipOn]}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
     >
-      {accent ? <View style={[styles.chipDot, { backgroundColor: accent }]} /> : null}
       <Text style={[styles.chipText, active && styles.chipTextOn]}>{label}</Text>
-      <Text style={[styles.chipCount, active && { color: accent ?? '#fff' }]}>{count}</Text>
+      <Text style={[styles.chipCount, active && styles.chipCountOn]}>{count}</Text>
     </Pressable>
   );
 }
 
-const RING = 96;
-const RING_R = 40;
-const RING_C = 2 * Math.PI * RING_R;
-
-/** Full ring (no fill fraction until a composite score is available). */
-function Ring({ color, children }: { color: string; children: React.ReactNode }) {
-  return (
-    <View style={{ width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={RING} height={RING} style={StyleSheet.absoluteFill}>
-        <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke="#1b2430" strokeWidth={7} fill="none" />
-        <Circle
-          cx={RING / 2}
-          cy={RING / 2}
-          r={RING_R}
-          stroke={color}
-          strokeOpacity={isWarm(color) ? 1 : 0.35}
-          strokeWidth={7}
-          fill="none"
-          strokeDasharray={`${RING_C} ${RING_C}`}
-        />
-      </Svg>
-      {children}
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   loadingContainer: { justifyContent: 'center', alignItems: 'center' },
@@ -550,29 +476,21 @@ const styles = StyleSheet.create({
 
   chips: { gap: 8, paddingVertical: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: STEEL.card, borderWidth: 1, borderColor: STEEL.rule },
-  chipOn: { backgroundColor: '#1b2430', borderColor: '#2a3442' },
-  chipDot: { width: 6, height: 6, borderRadius: 3 },
+  chipOn: { backgroundColor: '#ffffff', borderColor: '#ffffff' },
   chipText: { color: STEEL.sub, fontSize: 12.5, fontWeight: '700' },
-  chipTextOn: { color: '#fff' },
+  chipTextOn: { color: '#000' },
   chipCount: { color: STEEL.mute, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  chipCountOn: { color: '#4b5563' },
 
-  latestRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  ringValue: { color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  ringUnit: { color: STEEL.mute, fontSize: 8.5, fontWeight: '800', letterSpacing: 1 },
-  latestTitle: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  latestMeta: { color: STEEL.sub, fontSize: 12.5, fontWeight: '600', marginTop: 4 },
-  latestTag: { fontSize: 10, fontWeight: '800', letterSpacing: 1, marginTop: 6 },
-
-  sessRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: STEEL.rule, gap: 12 },
-  sessBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
-  sessDate: { color: STEEL.day, fontSize: 14.5, fontWeight: '700' },
-  sessInline: { color: STEEL.mute, fontSize: 12, fontWeight: '600' },
-  sessMeta: { color: STEEL.mute, fontSize: 9.5, fontWeight: '800', letterSpacing: 1, marginTop: 2 },
-  sessStat: { alignItems: 'flex-end', minWidth: 52 },
-  sessStatValue: { color: STEEL.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  sessStatLabel: { color: STEEL.mute, fontSize: 8.5, fontWeight: '800', letterSpacing: 0.8, marginTop: 1 },
-  clipPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
-  clipText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6 },
+  list: { backgroundColor: STEEL.card, borderRadius: 16, borderWidth: 1, borderColor: STEEL.rule, overflow: 'hidden' },
+  sessRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
+  sessRule: { borderTopWidth: 1, borderTopColor: STEEL.rule },
+  sessDate: { color: STEEL.text, fontSize: 17, fontWeight: '700' },
+  sessKind: { color: STEEL.sub, fontSize: 13, fontWeight: '500', marginTop: 3 },
+  sessCount: { color: STEEL.mute, fontSize: 12, fontWeight: '500', marginTop: 2 },
+  sessStat: { alignItems: 'flex-end', minWidth: 60 },
+  sessStatValue: { color: ACCENT, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  sessStatLabel: { color: STEEL.mute, fontSize: 9.5, fontWeight: '800', letterSpacing: 1, marginTop: 1 },
 
   emptyState: { alignItems: 'center', paddingVertical: 40 },
   emptyStateText: { fontSize: 15, color: STEEL.sub, marginTop: 12, fontWeight: '700' },
