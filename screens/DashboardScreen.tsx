@@ -42,6 +42,7 @@ import BookingCancelSheet from '../components/dashboard/BookingCancelSheet';
 import { UpcomingPreview } from '../components/dashboard/feed/UpcomingPreview';
 import { DataFeed } from '../components/dashboard/feed/DataFeed';
 import { useAthleteTabs } from '../contexts/AthleteTabsContext';
+import { getAthleteWaivers } from '../lib/waiverApi';
 import { useAthleteLifecycle } from '../lib/useAthleteLifecycle';
 import { consumeWorkoutListDirty } from '../lib/workoutRefreshSignal';
 import { startOfflineQueue } from '../lib/pulse/ble/offline-queue';
@@ -590,12 +591,10 @@ export default function DashboardScreen({ navigation }: any) {
 
   // Feed the floating tab bar (App.tsx): which Data / More items this athlete
   // gets, the More badge, and the More page's profile card.
-  const { info: tabsInfo, setInfo: setTabsInfo } = useAthleteTabs();
-  // Keep the More page's waiver count when Home republishes the rest.
-  const unsignedWaiversRef = useRef(0);
-  unsignedWaiversRef.current = tabsInfo.unsignedWaivers;
+  const { setInfo: setTabsInfo } = useAthleteTabs();
   useEffect(() => {
-    setTabsInfo({
+    setTabsInfo((prev) => ({
+      ...prev,
       athleteId,
       userId,
       isMember: !!isMember,
@@ -606,11 +605,26 @@ export default function DashboardScreen({ navigation }: any) {
       hasMocapData: !!hasMocapData,
       unreadMessages: unreadMessagesCount,
       newResources: newResourcesCount,
-      unsignedWaivers: unsignedWaiversRef.current,
       athleteName: athleteName.trim(),
       positionLine: playLevel ?? '',
-    });
+    }));
   }, [setTabsInfo, athleteId, userId, isMember, hasPitchingData, armCareData, hittingData, forceProfile, valdProfileId, hasMocapData, unreadMessagesCount, newResourcesCount, athleteName, playLevel]);
+
+  // Unsigned waivers count toward the More badge from launch, not only after
+  // the athlete opens More. A new athlete starts at 0 (shared iPads).
+  useEffect(() => {
+    setTabsInfo((prev) => ({ ...prev, unsignedWaivers: 0 }));
+    if (!athleteId) return;
+    let live = true;
+    getAthleteWaivers(athleteId)
+      .then((res) => {
+        if (live) setTabsInfo((prev) => ({ ...prev, unsignedWaivers: res.pending_waivers.length }));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [setTabsInfo, athleteId]);
 
   // Check if there are upcoming events (bookings in the future)
   const hasUpcomingEvents = useMemo(() => {

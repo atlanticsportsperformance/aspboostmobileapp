@@ -75,12 +75,12 @@ export default function MoreScreen() {
     try {
       const res = await getAthleteWaivers(athleteId);
       const count = res.pending_waivers.length;
-      setInfo({ ...info, unsignedWaivers: count });
+      setInfo((prev) => ({ ...prev, unsignedWaivers: count }));
     } catch {
-      // Leave the count as it was; the page still works without it.
+      // The page still works without it; the badge just leaves waivers out.
+      setInfo((prev) => ({ ...prev, unsignedWaivers: 0 }));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteId, info.unreadMessages, info.newResources]);
+  }, [athleteId, setInfo]);
 
   useFocusEffect(
     useCallback(() => {
@@ -89,8 +89,13 @@ export default function MoreScreen() {
     }, [loadPlan, loadWaivers]),
   );
 
-  // Live Bluetooth status while this page is open.
-  useEffect(() => onBluetoothStateChange(setBtState, true), []);
+  // Starting Bluetooth can raise the iOS permission prompt, so it waits for a
+  // tap on the row; after that the row shows live status while More is open.
+  const [btChecked, setBtChecked] = useState(false);
+  useEffect(() => {
+    if (!btChecked) return;
+    return onBluetoothStateChange(setBtState, true);
+  }, [btChecked]);
 
   const go = (route: string, params?: object) => navigation.navigate(route, params);
 
@@ -213,7 +218,11 @@ export default function MoreScreen() {
         <Text style={styles.eyebrow}>APP</Text>
         <View style={styles.card}>
           <Row icon="notifications-outline" label="Notifications" onPress={() => go('NotificationSettings')} />
-          <BluetoothStatusRow state={btState} onOpenSettings={openBluetoothSettings} />
+          {btChecked ? (
+            <BluetoothStatusRow state={btState} onOpenSettings={openBluetoothSettings} />
+          ) : (
+            <Row icon="bluetooth-outline" label="Bluetooth" onPress={() => setBtChecked(true)} last />
+          )}
         </View>
 
         <TouchableOpacity style={[styles.card, styles.signOut]} onPress={confirmSignOut} activeOpacity={0.7}>

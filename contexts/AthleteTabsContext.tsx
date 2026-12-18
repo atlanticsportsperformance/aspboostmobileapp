@@ -41,7 +41,7 @@ const EMPTY: AthleteTabsInfo = {
 
 interface Ctx {
   info: AthleteTabsInfo;
-  setInfo: (info: AthleteTabsInfo) => void;
+  setInfo: React.Dispatch<React.SetStateAction<AthleteTabsInfo>>;
   /** True while the athlete tab bar is in charge (athlete stack); old floating menus hide. */
   tabsActive: boolean;
   setTabsActive: (on: boolean) => void;
