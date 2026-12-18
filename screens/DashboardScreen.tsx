@@ -607,7 +607,10 @@ export default function DashboardScreen({ navigation }: any) {
 
   // Feed the floating tab bar (App.tsx): which Data / More items this athlete
   // gets, the More badge, and a way for More → Settings to open the sheet below.
-  const { setInfo: setTabsInfo, openSettingsRef } = useAthleteTabs();
+  const { info: tabsInfo, setInfo: setTabsInfo, openSettingsRef } = useAthleteTabs();
+  // Keep the More page's waiver count when Home republishes the rest.
+  const unsignedWaiversRef = useRef(0);
+  unsignedWaiversRef.current = tabsInfo.unsignedWaivers;
   useEffect(() => {
     setTabsInfo({
       athleteId,
@@ -620,8 +623,11 @@ export default function DashboardScreen({ navigation }: any) {
       hasMocapData: !!hasMocapData,
       unreadMessages: unreadMessagesCount,
       newResources: newResourcesCount,
+      unsignedWaivers: unsignedWaiversRef.current,
+      athleteName: athleteName.trim(),
+      positionLine: playLevel ?? '',
     });
-  }, [setTabsInfo, athleteId, userId, isMember, hasPitchingData, armCareData, hittingData, forceProfile, valdProfileId, hasMocapData, unreadMessagesCount, newResourcesCount]);
+  }, [setTabsInfo, athleteId, userId, isMember, hasPitchingData, armCareData, hittingData, forceProfile, valdProfileId, hasMocapData, unreadMessagesCount, newResourcesCount, athleteName, playLevel]);
   useEffect(() => {
     openSettingsRef.current = () => setSettingsOpen(true);
     return () => {

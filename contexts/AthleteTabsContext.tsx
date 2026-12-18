@@ -16,6 +16,11 @@ export interface AthleteTabsInfo {
   hasMocapData: boolean;
   unreadMessages: number;
   newResources: number;
+  /** Waivers still to sign (filled in by the More page). */
+  unsignedWaivers: number;
+  /** Profile card on More. */
+  athleteName: string;
+  positionLine: string;
 }
 
 const EMPTY: AthleteTabsInfo = {
@@ -29,6 +34,9 @@ const EMPTY: AthleteTabsInfo = {
   hasMocapData: false,
   unreadMessages: 0,
   newResources: 0,
+  unsignedWaivers: 0,
+  athleteName: '',
+  positionLine: '',
 };
 
 interface Ctx {
