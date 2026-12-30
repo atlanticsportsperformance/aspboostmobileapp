@@ -1753,9 +1753,12 @@ export default function MessagesScreen({ navigation, route }: any) {
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <View>
-              <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={10}>
-                <Text style={styles.backButtonText}>‹ Back</Text>
-              </TouchableOpacity>
+              {/* For staff this is a bottom tab, so there is nothing to go back to. */}
+              {!isStaff && (
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={10}>
+                  <Text style={styles.backButtonText}>‹ Back</Text>
+                </TouchableOpacity>
+              )}
               <Text style={styles.headerTitle}>Messages</Text>
             </View>
             <TouchableOpacity
