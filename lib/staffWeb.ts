@@ -66,6 +66,7 @@ export type PageMessage =
   | { kind: 'file'; name: string; type: string; data: string }
   | { kind: 'print'; html: string }
   | { kind: 'open'; url: string }
+  | { kind: 'theme'; value: string }
   | { kind: 'fileFailed' };
 
 /** Moves to a page without a full reload when the site's own menu links to it. */
@@ -73,6 +74,27 @@ export const openPageScript = (path: string) => `(function () {
   var p = ${JSON.stringify(path)};
   var a = Array.prototype.find.call(document.querySelectorAll('aside a[href]'), function (x) { return x.getAttribute('href') === p; });
   if (a) a.click(); else location.assign(p);
+})(); true;`;
+
+export type WebTheme = 'light' | 'dark';
+export const isWebTheme = (v: unknown): v is WebTheme => v === 'light' || v === 'dark';
+
+/**
+ * The website keeps light or dark in browser storage, and this web view keeps
+ * nothing between openings. So the app remembers it: puts the choice in before
+ * the page draws, and hears when it changes. Key: lib/theme/staff-theme.ts there.
+ */
+export const themeScript = (theme: WebTheme) => `(function () {
+  if (window.__aspTheme) return;
+  window.__aspTheme = true;
+  try {
+    if (!localStorage.getItem('boost-theme')) localStorage.setItem('boost-theme', '${theme}');
+    var set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      set.call(this, k, v);
+      if (k === 'boost-theme') window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'theme', value: String(v) }));
+    };
+  } catch (e) {}
 })(); true;`;
 
 /**

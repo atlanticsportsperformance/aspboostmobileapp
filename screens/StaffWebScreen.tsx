@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, BackHandler, Linking, Platform, StyleSheet, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { WebView } from 'react-native-webview';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
@@ -15,11 +16,12 @@ import { athleteTabBarSpace } from '../components/AthleteTabBar';
 import { webSignInToken } from '../lib/staffAccount';
 import { staffWebPage } from '../lib/staffNav';
 import {
-  ADMIN_PATH, isLandscape, isOurPage, openPageScript, PAGE_HELPER, PHONE_APP_MARK, signedInUrl, staffPagePath, whereTo, type PageMessage,
+  ADMIN_PATH, isLandscape, isOurPage, isWebTheme, openPageScript, PAGE_HELPER, PHONE_APP_MARK, signedInUrl, staffPagePath, themeScript, whereTo, type PageMessage, type WebTheme,
 } from '../lib/staffWeb';
 
 /** Sent back to the login page again this soon means signing in isn't working. */
 const SIGN_IN_AGAIN_AFTER_MS = 20000;
+const THEME_KEY = 'staffWebTheme';
 
 export default function StaffWebScreen() {
   const { user } = useAuth();
@@ -34,6 +36,8 @@ function StaffWeb() {
   const web = useRef<WebView>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'refused'>('loading');
+  // Dark matches the rest of the app until this person picks light on the site.
+  const theme = useRef<WebTheme>('dark');
   const canGoBack = useRef(false);
   const signedInAt = useRef(0);
   const signingIn = useRef(false);
@@ -48,7 +52,8 @@ function StaffWeb() {
     // The old address holds a used token, so it must not load again.
     setUrl(null);
     setState('loading');
-    const res = await webSignInToken();
+    const [res, saved] = await Promise.all([webSignInToken(), AsyncStorage.getItem(THEME_KEY).catch(() => null)]);
+    if (isWebTheme(saved)) theme.current = saved;
     signingIn.current = false;
     if (!('token' in res)) return setState(res.refused ? 'refused' : 'failed');
     signedInAt.current = Date.now();
@@ -119,6 +124,10 @@ function StaffWeb() {
     try {
       if (m.kind === 'open') {
         if (allow(m.url)) web.current?.injectJavaScript(`location.assign(${JSON.stringify(m.url)}); true;`);
+      } else if (m.kind === 'theme') {
+        if (!isWebTheme(m.value)) return;
+        theme.current = m.value;
+        await AsyncStorage.setItem(THEME_KEY, m.value);
       } else if (m.kind === 'print') {
         const orientation = isLandscape(m.html) ? Print.Orientation.landscape : Print.Orientation.portrait;
         await Print.printAsync({ html: m.html, orientation, margins: { top: 36, right: 36, bottom: 36, left: 36 } });
@@ -152,7 +161,7 @@ function StaffWeb() {
             style={styles.web}
             containerStyle={styles.web}
             applicationNameForUserAgent={PHONE_APP_MARK}
-            injectedJavaScriptBeforeContentLoaded={PAGE_HELPER}
+            injectedJavaScriptBeforeContentLoaded={themeScript(theme.current) + PAGE_HELPER}
             injectedJavaScript={PAGE_HELPER} // Android can miss the early one; it only runs once
             onMessage={(e) => void onMessage(e.nativeEvent.url, e.nativeEvent.data)}
             // A frame inside a page, like a video, isn't the page leaving.

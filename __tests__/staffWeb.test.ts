@@ -1,5 +1,5 @@
 jest.mock('@react-navigation/native', () => ({ CommonActions: { reset: (p: any) => ({ type: 'RESET', payload: p }) } }));
-import { isLandscape, signedInUrl, staffPagePath, whereTo, PAGE_HELPER, openPageScript } from '../lib/staffWeb';
+import { isLandscape, signedInUrl, staffPagePath, themeScript, whereTo, PAGE_HELPER, openPageScript } from '../lib/staffWeb';
 import { goStaff, showsStaffBar, staffTabFor, staffWebPage } from '../lib/staffNav';
 
 const S = 'https://aspboostapp.vercel.app';
@@ -33,6 +33,30 @@ it('only staff pages count as staff pages', () => {
 });
 it('builds the one-time address safely', () => {
   expect(signedInUrl('a&b', '/dashboard?x=1&y=2')).toBe(`${S}/auth/app?token_hash=a%26b&next=%2Fdashboard%3Fx%3D1%26y%3D2`);
+});
+describe('themeScript', () => {
+  const run = (saved: Record<string, string>) => {
+    const sent: string[] = [];
+    class Storage { getItem(k: string) { return saved[k] ?? null; } setItem(k: string, v: string) { saved[k] = v; } }
+    const localStorage = new Storage();
+    const window = { ReactNativeWebView: { postMessage: (m: string) => sent.push(m) } };
+    new Function('window', 'localStorage', 'Storage', themeScript('dark'))(window, localStorage, Storage);
+    return { sent, localStorage };
+  };
+  it('starts with the remembered theme and reports a change', () => {
+    const saved: Record<string, string> = {};
+    const { sent, localStorage } = run(saved);
+    expect(saved['boost-theme']).toBe('dark');
+    localStorage.setItem('other', 'x');
+    expect(sent).toEqual([]);
+    localStorage.setItem('boost-theme', 'light');
+    expect(sent.map((m) => JSON.parse(m))).toEqual([{ kind: 'theme', value: 'light' }]);
+  });
+  it('leaves a choice made during this opening alone', () => {
+    const saved = { 'boost-theme': 'light' };
+    run(saved);
+    expect(saved['boost-theme']).toBe('light');
+  });
 });
 it('page scripts are valid code', () => {
   expect(() => new Function(PAGE_HELPER)).not.toThrow();
