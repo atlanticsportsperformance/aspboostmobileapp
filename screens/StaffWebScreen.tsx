@@ -149,7 +149,8 @@ function StaffWeb() {
   };
 
   return (
-    <View style={[styles.root, { paddingBottom: athleteTabBarSpace(insets.bottom) }, Platform.OS === 'android' && { paddingTop: insets.top }]}>
+    // Below the clock on every page: some, like Money, have their own top bar and don't leave room for it.
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: athleteTabBarSpace(insets.bottom) }]}>
       <View style={styles.page}>
         {url !== null && state !== 'failed' && state !== 'refused' && (
           <WebView
