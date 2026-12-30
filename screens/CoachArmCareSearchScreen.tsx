@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
-import { getLinkedAthletes, getOrgAthletes, filterAthletes, type LinkedAthlete } from '../lib/coachAthletes';
+import { getAthletesInReach, filterAthletes, type LinkedAthlete } from '../lib/coachAthletes';
 
 export default function CoachArmCareSearchScreen() {
   const navigation = useNavigation<any>();
@@ -15,13 +15,8 @@ export default function CoachArmCareSearchScreen() {
   const isAdmin = staffRole === 'admin' || staffRole === 'super_admin';
 
   useEffect(() => {
-    const admin = staffRole === 'admin' || staffRole === 'super_admin';
-    if (admin && staffOrgId) {
-      getOrgAthletes(staffOrgId).then(setAll);
-    } else if (user?.id) {
-      getLinkedAthletes(user.id).then(setAll);
-    }
-  }, [user?.id, staffRole, staffOrgId]);
+    if (user?.id && staffOrgId) getAthletesInReach(staffOrgId).then(setAll);
+  }, [user?.id, staffOrgId]);
 
   const results = useMemo(() => filterAthletes(all, query), [all, query]);
 

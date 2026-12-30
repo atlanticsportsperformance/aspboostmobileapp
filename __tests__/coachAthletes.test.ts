@@ -1,5 +1,5 @@
 // aspboost-mobile/__tests__/coachAthletes.test.ts
-import { normalizeLinkedAthletes, normalizeOrgAthletes, filterAthletes, type LinkedAthlete } from '../lib/coachAthletes';
+import { getAthletesInReach, normalizeLinkedAthletes, normalizeOrgAthletes, filterAthletes, type LinkedAthlete } from '../lib/coachAthletes';
 
 describe('normalizeOrgAthletes', () => {
   it('maps athlete rows to LinkedAthlete', () => {
@@ -37,5 +37,36 @@ describe('filterAthletes', () => {
   });
   it('returns all when query is empty', () => {
     expect(filterAthletes(list, '   ')).toHaveLength(2);
+  });
+});
+
+const mockRpc = jest.fn();
+const mockRows = [
+  { id: 'a1', first_name: 'Jake', last_name: 'D' },
+  { id: 'a2', first_name: 'Sam', last_name: 'M' },
+];
+jest.mock('../lib/supabase', () => {
+  const q: any = { select: () => q, eq: () => q, order: async () => ({ data: mockRows, error: null }) };
+  return { supabase: { from: () => q, rpc: (name: string) => mockRpc(name) } };
+});
+
+describe('getAthletesInReach', () => {
+  const answer = (scoped: any, ids: any) =>
+    mockRpc.mockImplementation(async (n: string) => (n === 'auth_is_athlete_scoped' ? scoped : ids));
+  const shown = async () => (await getAthletesInReach('org')).map((a) => a.id);
+
+  it('shows everyone to someone with full reach', async () => {
+    answer({ data: false, error: null }, { data: [], error: null });
+    expect(await shown()).toEqual(['a1', 'a2']);
+  });
+  it('shows a scoped coach only the athletes in reach', async () => {
+    answer({ data: true, error: null }, { data: ['a2'], error: null });
+    expect(await shown()).toEqual(['a2']);
+  });
+  it('shows nobody when the rule cannot be read', async () => {
+    answer({ data: null, error: { message: 'x' } }, { data: ['a1'], error: null });
+    expect(await shown()).toEqual([]);
+    answer({ data: true, error: null }, { data: null, error: { message: 'x' } });
+    expect(await shown()).toEqual([]);
   });
 });

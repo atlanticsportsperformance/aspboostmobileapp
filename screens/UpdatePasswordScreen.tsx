@@ -92,8 +92,8 @@ export default function UpdatePasswordScreen() {
         return;
       }
 
-      // Success - navigate to dashboard
-      navigation.navigate('Dashboard' as never);
+      // Loading sends each person to their own home (staff, parent or athlete).
+      navigation.navigate('Loading' as never);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
       triggerShake();

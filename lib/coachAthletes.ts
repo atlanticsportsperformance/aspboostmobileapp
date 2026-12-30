@@ -47,3 +47,19 @@ export async function getLinkedAthletes(coachUserId: string): Promise<LinkedAthl
   if (error || !data) return [];
   return normalizeLinkedAthletes(data as unknown as CoachAthleteRow[]);
 }
+
+/**
+ * Every active athlete this staff member may work with. Reach comes from the
+ * database's own rule (the Permissions screen), so a director gets their
+ * coaches' athletes and a coach gets whatever the owner set for them.
+ * Any failure shows nobody rather than too many.
+ */
+export async function getAthletesInReach(orgId: string): Promise<LinkedAthlete[]> {
+  const [everyone, scoped] = await Promise.all([getOrgAthletes(orgId), supabase.rpc('auth_is_athlete_scoped')]);
+  if (scoped.error || typeof scoped.data !== 'boolean') return [];
+  if (!scoped.data) return everyone;
+  const { data, error } = await supabase.rpc('auth_scoped_athlete_ids');
+  if (error || !Array.isArray(data)) return [];
+  const ids = new Set(data as string[]);
+  return everyone.filter((a) => ids.has(a.id));
+}
