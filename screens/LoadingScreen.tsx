@@ -13,9 +13,9 @@ export default function LoadingScreen({ navigation }: any) {
       return;
     }
     // Session present — wait until staff/account roles resolve so staff route
-    // to CoachDashboard rather than flashing the athlete dashboard.
+    // to their own screens rather than flashing the athlete dashboard.
     if (!rolesResolved) return;
-    const target = isStaff ? 'CoachDashboard' : isParentAccount ? 'ParentDashboard' : 'Dashboard';
+    const target = isStaff ? 'StaffWeb' : isParentAccount ? 'ParentDashboard' : 'Dashboard';
     navigation.replace(target);
   }, [initializing, session, rolesResolved, isParentAccount, isStaff, navigation]);
 

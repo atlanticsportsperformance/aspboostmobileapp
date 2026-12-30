@@ -72,11 +72,11 @@ export default function LoginScreen({ navigation, route }: any) {
   const shakeAnimation = useRef(new Animated.Value(0)).current;
 
   // Navigate when session becomes available — but WAIT until roles are
-  // resolved so staff route to CoachDashboard instead of flashing the athlete
+  // resolved so staff route to StaffWeb instead of flashing the athlete
   // dashboard (which force-signs-out users with no athlete record).
   useEffect(() => {
     if (session && rolesResolved) {
-      const target = isStaff ? 'CoachDashboard' : isParentAccount ? 'ParentDashboard' : 'Dashboard';
+      const target = isStaff ? 'StaffWeb' : isParentAccount ? 'ParentDashboard' : 'Dashboard';
       console.log('[Login] Navigating. isStaff:', isStaff, 'isParent:', isParentAccount, '->', target);
       navigation.replace(target);
     }

@@ -25,6 +25,9 @@ import { AthleteProvider } from './contexts/AthleteContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AthleteTabsProvider, useAthleteTabs } from './contexts/AthleteTabsContext';
 import AthleteTabBar, { showsAthleteTabBar } from './components/AthleteTabBar';
+import StaffTabBar from './components/StaffTabBar';
+import { goStaff, showsStaffBar, STAFF_HOME, staffWebPage } from './lib/staffNav';
+import { SCHEDULE_PATH } from './lib/staffWeb';
 import LaunchSplash from './components/LaunchSplash';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 import {
@@ -137,6 +140,17 @@ function AppContent() {
     // ...and never navigate into it (Rack mode is reached only by staff setup / boot).
     if (data.screen && isRackRoute(data.screen)) return;
 
+    if (isStaff && !data.screen) {
+      // Staff screens sit above the web screen, which must stay mounted.
+      if (data.type === 'message' || data.type === 'new_message') {
+        goStaff(nav, 'Messages', data.conversationId ? { conversationId: data.conversationId } : undefined);
+      } else if (data.type) {
+        if (data.type === 'booking') staffWebPage.open(SCHEDULE_PATH);
+        goStaff(nav, STAFF_HOME);
+      }
+      return;
+    }
+
     if (data.screen) {
       nav.navigate(data.screen, data.id ? { id: data.id } : undefined);
     } else if (data.type) {
@@ -162,7 +176,7 @@ function AppContent() {
           nav.navigate('Booking');
           break;
         default:
-          nav.navigate(isStaff ? 'CoachOverview' : isParentAccount ? 'ParentDashboard' : 'Dashboard');
+          nav.navigate(isParentAccount ? 'ParentDashboard' : 'Dashboard');
       }
     }
   }, [session, isParentAccount, isStaff]);
@@ -231,6 +245,9 @@ function AppContent() {
     return () => { a.remove(); b.remove(); };
   }, []);
   const { setTabsActive, barHidden } = useAthleteTabs();
+  // Staff: their stack is rooted at the web screen.
+  const staffBarOn = !!session && rolesResolved && isStaff && stackRoutes.names.includes(STAFF_HOME) && showsStaffBar(stackRoutes.current);
+  const showStaffBar = navReady && staffBarOn && !keyboardUp && !barHidden;
   const showAthleteTabBar =
     navReady && athleteTabsShown && !keyboardUp && !barHidden && showsAthleteTabBar(stackRoutes.current);
 
@@ -272,7 +289,7 @@ function AppContent() {
   // A new screen always starts with the full bar.
   useEffect(() => setCompact(false), [stackRoutes.current, setCompact]);
   const bottomInset = initialWindowMetrics?.insets.bottom ?? 0;
-  useEffect(() => setTabsActive(athleteTabsShown), [athleteTabsShown, setTabsActive]);
+  useEffect(() => setTabsActive(athleteTabsShown || staffBarOn), [athleteTabsShown, staffBarOn, setTabsActive]);
 
   return (
     <View style={styles.container} onTouchStart={onRootTouchStart} onTouchMove={onRootTouchMove}>
@@ -336,6 +353,9 @@ function AppContent() {
             <Stack.Screen name="MembershipsPackages" getComponent={() => require('./screens/MembershipsPackagesScreen').default} />
             <Stack.Screen name="Billing" getComponent={() => require('./screens/BillingScreen').default} />
             <Stack.Screen name="Waivers" getComponent={() => require('./screens/WaiversScreen').default} />
+            <Stack.Screen name="StaffWeb" options={{ gestureEnabled: false }} getComponent={() => require('./screens/StaffWebScreen').default} />
+            <Stack.Screen name="StaffTools" getComponent={() => require('./screens/StaffToolsScreen').default} />
+            <Stack.Screen name="StaffSettings" getComponent={() => require('./screens/StaffSettingsScreen').default} />
             <Stack.Screen name="CoachTools" getComponent={() => require('./screens/CoachToolsScreen').default} />
             <Stack.Screen name="DirectDeposit" getComponent={() => require('./screens/DirectDepositScreen').default} />
             <Stack.Screen name="CoachArmCareSearch" getComponent={() => require('./screens/CoachArmCareSearchScreen').default} />
@@ -348,6 +368,7 @@ function AppContent() {
             <Stack.Screen name="RackMode" options={{ gestureEnabled: false }} getComponent={() => require('./screens/rack/RackModeScreen').default} />
             <Stack.Screen name="RackPinExit" getComponent={() => require('./screens/rack/RackPinExit').default} />
           </Stack.Navigator>
+          {showStaffBar && <StaffTabBar navigationRef={navigationRef} currentRoute={stackRoutes.current} bottomInset={bottomInset} />}
           {showAthleteTabBar && (
             <AthleteTabBar
               navigationRef={navigationRef}

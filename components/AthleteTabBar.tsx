@@ -37,7 +37,7 @@ const MORE_ROUTES = new Set([
 /**
  * Bottom padding for a screen's main scroll content, so its last row can scroll up
  * clear of the floating bar while the rest of the screen runs underneath it.
- * Null (no change) for coaches and parents, who never get the bar.
+ * Null (no change) where no bar shows (parents, and staff outside their bar's screens).
  */
 export function useTabBarPadding(): { paddingBottom: number } | null {
   const { tabsActive } = useAthleteTabs();
@@ -51,7 +51,7 @@ export function athleteTabBarSpace(bottomInset: number) {
   return BAR_HEIGHT + barBottom(bottomInset) + 12;
 }
 
-const BAR_HEIGHT = 64;
+export const BAR_HEIGHT = 64;
 const LIQUID_GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 /**
@@ -59,7 +59,7 @@ const LIQUID_GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable();
  * and a dense dark fill on Android (where live blur is unreliable). Screens run full
  * height underneath, so the content shows through.
  */
-function BarGlass() {
+export function BarGlass() {
   if (LIQUID_GLASS) {
     return <GlassView style={StyleSheet.absoluteFill} glassEffectStyle="regular" colorScheme="dark" />;
   }
@@ -74,7 +74,7 @@ function BarGlass() {
   return <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(18,20,24,0.94)' }]} />;
 }
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
-const barBottom = (bottomInset: number) => (bottomInset > 0 ? Math.max(bottomInset - 10, 12) : 12);
+export const barBottom = (bottomInset: number) => (bottomInset > 0 ? Math.max(bottomInset - 10, 12) : 12);
 
 type TabId = 'home' | 'book' | 'data' | 'mocap' | 'more';
 
@@ -176,8 +176,8 @@ export default function AthleteTabBar({
 
   return (
     <>
-      <Animated.View style={[styles.bar, barAnim]} accessibilityRole="tablist" onTouchEnd={onExpand}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.glassClip, radiusAnim]} pointerEvents="none">
+      <Animated.View style={[tabBarStyles.bar, barAnim]} accessibilityRole="tablist" onTouchEnd={onExpand}>
+        <Animated.View style={[StyleSheet.absoluteFill, tabBarStyles.glassClip, radiusAnim]} pointerEvents="none">
           <BarGlass />
         </Animated.View>
         {tabs.map((t) => {
@@ -185,7 +185,7 @@ export default function AthleteTabBar({
           return (
             <AnimatedTouchable
               key={t.id}
-              style={[styles.tab, isOn && styles.tabOn, tabAnim]}
+              style={[tabBarStyles.tab, isOn && tabBarStyles.tabOn, tabAnim]}
               onPress={() => {
                 onExpand();
                 t.onPress();
@@ -196,14 +196,14 @@ export default function AthleteTabBar({
               accessibilityLabel={t.label}
             >
               <Animated.View style={iconAnim}>
-                <Ionicons name={(isOn ? t.on : t.off) as any} size={22} color={isOn ? '#9BDDFF' : '#6B7280'} style={styles.icon} />
+                <Ionicons name={(isOn ? t.on : t.off) as any} size={22} color={isOn ? '#9BDDFF' : '#6B7280'} style={tabBarStyles.icon} />
               </Animated.View>
-              <Animated.Text numberOfLines={1} style={[styles.label, isOn && styles.labelOn, labelAnim]}>
+              <Animated.Text numberOfLines={1} style={[tabBarStyles.label, isOn && tabBarStyles.labelOn, labelAnim]}>
                 {t.label}
               </Animated.Text>
               {t.badge ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
+                <View style={tabBarStyles.badge}>
+                  <Text style={tabBarStyles.badgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
                 </View>
               ) : null}
             </AnimatedTouchable>
@@ -215,7 +215,8 @@ export default function AthleteTabBar({
   );
 }
 
-const styles = StyleSheet.create({
+/** Shared with the staff bar, so the two always look the same. */
+export const tabBarStyles = StyleSheet.create({
   bar: {
     position: 'absolute',
     left: 14,

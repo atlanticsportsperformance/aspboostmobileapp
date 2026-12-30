@@ -100,8 +100,10 @@ describe('App registers the coach screens lazily', () => {
       expect(S).toContain(`<Stack.Screen name="${name}" getComponent={() => require('./screens/${name}Screen').default} />`);
     });
   }
-  it('lands staff on Overview and leaves the athlete and parent landings alone', () => {
-    expect(S).toContain("nav.navigate(isStaff ? 'CoachOverview' : isParentAccount ? 'ParentDashboard' : 'Dashboard');");
+  it('lands staff on the web screens and leaves the athlete and parent landings alone', () => {
+    expect(S).toContain("nav.navigate(isParentAccount ? 'ParentDashboard' : 'Dashboard');");
+    expect(S).toContain('goStaff(nav, STAFF_HOME);');
+    for (const f of ['screens/LoadingScreen.tsx', 'screens/LoginScreen.tsx']) expect(read(f)).toContain("isStaff ? 'StaffWeb'");
   });
 });
 

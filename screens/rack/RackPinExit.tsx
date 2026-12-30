@@ -45,7 +45,7 @@ export default function RackPinExit() {
   const leave = async () => {
     await clearRackDevice();
     await applyBaseOrientation();
-    navigation.reset({ index: 0, routes: [{ name: 'CoachDashboard' }] });
+    navigation.reset({ index: 0, routes: [{ name: 'StaffWeb' }] });
   };
 
   const drainThenLeave = async () => {
