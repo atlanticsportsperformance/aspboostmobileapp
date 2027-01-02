@@ -4,10 +4,12 @@ import {
   buildDisciplineRail,
   buildIncludeLines,
   buildTermOptions,
+  defaultDiscipline,
   disciplineColor,
   disciplineForCategoryName,
   disciplinesForPlan,
   initialsFor,
+  isBaseballPlanForSoftballAthlete,
   pickFeaturedPlan,
   planSummaryLine,
   remoteCategoryIds,
@@ -261,6 +263,34 @@ describe('supporting details', () => {
   });
 });
 
+describe('softball athletes are steered to softball plans', () => {
+  const rail = buildDisciplineRail(ALL);
+
+  it('opens on Softball only when everyone being shopped for plays softball', () => {
+    expect(defaultDiscipline(rail, undefined, ['softball'])).toBe('Softball');
+    expect(defaultDiscipline(rail, undefined, ['baseball'])).toBe('Pitching');
+    expect(defaultDiscipline(rail, undefined, ['softball', 'baseball'])).toBe('Pitching');
+    expect(defaultDiscipline(rail, undefined, [null])).toBe('Pitching');
+    expect(defaultDiscipline(rail, undefined, [])).toBe('Pitching');
+  });
+
+  it('a plan already held still wins, and a missing Softball tab falls back', () => {
+    expect(defaultDiscipline(rail, 'Hitting', ['softball'])).toBe('Hitting');
+    expect(defaultDiscipline(buildDisciplineRail([pitching]), undefined, ['softball'])).toBe('Pitching');
+    expect(defaultDiscipline([], undefined, ['softball'])).toBeNull();
+  });
+
+  it('warns a softball athlete on baseball pitching, and on nothing else', () => {
+    expect(isBaseballPlanForSoftballAthlete(pitching, 'softball')).toBe(true);
+    expect(isBaseballPlanForSoftballAthlete(twoWay, 'softball')).toBe(true);
+    expect(isBaseballPlanForSoftballAthlete(softball, 'softball')).toBe(false);
+    expect(isBaseballPlanForSoftballAthlete(catching, 'softball')).toBe(false);
+    expect(isBaseballPlanForSoftballAthlete(remote, 'softball')).toBe(false);
+    expect(isBaseballPlanForSoftballAthlete(pitching, 'baseball')).toBe(false);
+    expect(isBaseballPlanForSoftballAthlete(pitching, null)).toBe(false);
+  });
+});
+
 // ---- Screen wiring -----------------------------------------------------
 const SOURCE = readFileSync(
   join(__dirname, '..', 'screens', 'MembershipsPackagesScreen.tsx'),
@@ -315,6 +345,11 @@ describe('the memberships tab is wired to the helper, not to hardcoded plans', (
     expect(SOURCE).toContain('layout={LinearTransition.duration(240)}');
     expect(SOURCE).toContain('entering={FadeInDown.duration(220)}');
     expect(SOURCE).toContain('onPress={() => expandPlan(type.id)}');
+  });
+
+  it('routes the checkout button through the baseball-plan check', () => {
+    expect(SOURCE).toContain('onPress={confirmPlanThenPurchase}');
+    expect(SOURCE).not.toContain('onPress={handlePurchase}');
   });
 
   it('still shows an eligibility block on a gated plan', () => {

@@ -26,8 +26,10 @@ import {
   buildDisciplineRail,
   buildIncludeLines,
   buildTermOptions,
+  defaultDiscipline,
   disciplinesForPlan,
   initialsFor,
+  isBaseballPlanForSoftballAthlete,
   pickFeaturedPlan,
   planSummaryLine,
   remoteCategoryIds,
@@ -180,7 +182,7 @@ interface AthleteData {
 export default function MembershipsPackagesScreen({ navigation, route }: any) {
   // Note: We use direct imports (initStripe, initPaymentSheet, presentPaymentSheet) instead of useStripe()
   // This allows us to call initStripe() with the connected account before each payment
-  const { isParent, linkedAthletes } = useAthlete();
+  const { isParent, linkedAthletes, selectedAthleteId } = useAthlete();
   const tabPad = useTabBarPadding();
   const [athleteId, setAthleteId] = useState<string | null>(route?.params?.athleteId || null);
   const [activeTab, setActiveTab] = useState<TabType>('memberships');
@@ -205,6 +207,10 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
   const [eligibilityByAthleteId, setEligibilityByAthleteId] = useState<
     Record<string, { membership: Map<string, any>; package: Map<string, any> }>
   >({});
+
+  // athletes.sport by athlete id: picks the opening tab and drives the
+  // baseball-plan check before checkout.
+  const [sportByAthleteId, setSportByAthleteId] = useState<Record<string, string | null>>({});
 
   // Manage menu state
   const [showManageMenu, setShowManageMenu] = useState<string | null>(null);
@@ -297,8 +303,12 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
     const heldDiscipline = held
       ? disciplinesForPlan(held as any).find((d) => disciplineRail.some((r) => r.discipline === d))
       : undefined;
-    setSelectedDiscipline(heldDiscipline ?? disciplineRail[0].discipline);
-  }, [disciplineRail, activeMembershipTypeIds, availableMembershipTypes, selectedDiscipline]);
+    const shoppingFor =
+      selectedAthleteId && selectedAthleteId in sportByAthleteId
+        ? [sportByAthleteId[selectedAthleteId]]
+        : Object.values(sportByAthleteId);
+    setSelectedDiscipline(defaultDiscipline(disciplineRail, heldDiscipline, shoppingFor));
+  }, [disciplineRail, activeMembershipTypeIds, availableMembershipTypes, selectedDiscipline, sportByAthleteId, selectedAthleteId]);
 
   /** The rail entry currently on screen. */
   const activeRailEntry =
@@ -422,6 +432,17 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
     setCouponError(null);
   }
 
+  /** Awaited before the plans load, so the opening tab is right the first time. */
+  async function loadSports(ids: string[]) {
+    const { data, error } = await supabase.from('athletes').select('id, sport').in('id', ids);
+    if (error) {
+      // Without a sport the screen behaves as it always has.
+      console.error('Error loading athlete sports:', error);
+      return;
+    }
+    setSportByAthleteId(Object.fromEntries((data || []).map((a: any) => [a.id, a.sport ?? null])));
+  }
+
   async function loadAthleteAndData() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -432,6 +453,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
 
       // Handle parent accounts - load data for all linked athletes
       if (isParent && linkedAthletes.length > 0) {
+        await loadSports(linkedAthletes.map((a) => a.athlete_id));
         await fetchDataForAllAthletes();
         return;
       }
@@ -454,6 +476,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
       }
 
       if (currentAthleteId) {
+        await loadSports([currentAthleteId]);
         await fetchData(currentAthleteId);
       }
     } catch (error) {
@@ -880,6 +903,38 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
     if (normalized.includes('one') && normalized.includes('time')) return 'One-time';
     // Capitalize first letter as fallback
     return period.charAt(0).toUpperCase() + period.slice(1).replace(/_/g, '-');
+  }
+
+  /** Checkout button. Stops a softball athlete from buying baseball pitching by mistake. */
+  function confirmPlanThenPurchase() {
+    const targetAthleteId = purchaseForAthleteId || athleteId;
+    const sport = targetAthleteId ? sportByAthleteId[targetAthleteId] : null;
+    if (
+      selectedItem &&
+      selectedItemType === 'membership' &&
+      isBaseballPlanForSoftballAthlete(selectedItem as any, sport)
+    ) {
+      const hasSoftballPlans = disciplineRail.some((r) => r.discipline === 'Softball');
+      Alert.alert(
+        'This is a baseball plan',
+        `${selectedItem.name.trim()} doesn't include softball pitching sessions. Do you still want it?`,
+        [
+          hasSoftballPlans
+            ? {
+                text: 'See softball plans',
+                style: 'cancel' as const,
+                onPress: () => {
+                  setShowPurchaseModal(false);
+                  setSelectedDiscipline('Softball');
+                },
+              }
+            : { text: 'Cancel', style: 'cancel' as const },
+          { text: 'Buy baseball plan', onPress: () => { handlePurchase(); } },
+        ]
+      );
+      return;
+    }
+    handlePurchase();
   }
 
   async function handlePurchase() {
@@ -3212,7 +3267,7 @@ export default function MembershipsPackagesScreen({ navigation, route }: any) {
                   styles.purchaseButton,
                   buyDisabled && styles.purchaseButtonDisabled
                 ]}
-                onPress={handlePurchase}
+                onPress={confirmPlanThenPurchase}
                 disabled={buyDisabled}
               >
                 <View
