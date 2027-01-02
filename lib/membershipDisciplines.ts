@@ -247,37 +247,3 @@ export function initialsFor(name: string): string {
     .map((p) => p[0].toUpperCase())
     .join('');
 }
-
-export function isSoftball(sport: string | null | undefined): boolean {
-  return /softball/i.test(sport || '');
-}
-
-/**
- * The tab the finder opens on: the discipline of a plan already held, then
- * Softball when every athlete being shopped for plays softball, then the first
- * pill.
- */
-export function defaultDiscipline(
-  rail: RailEntry[],
-  held: Discipline | undefined,
-  sports: Array<string | null | undefined>
-): Discipline | null {
-  if (rail.length === 0) return null;
-  if (held && rail.some((r) => r.discipline === held)) return held;
-  const allSoftball = sports.length > 0 && sports.every(isSoftball);
-  if (allSoftball && rail.some((r) => r.discipline === 'Softball')) return 'Softball';
-  return rail[0].discipline;
-}
-
-/**
- * True when a softball athlete is about to buy in-building baseball pitching.
- * Hitting, catching and remote plans are not sport-specific, so they never warn.
- */
-export function isBaseballPlanForSoftballAthlete(
-  plan: PlanLike,
-  sport: string | null | undefined
-): boolean {
-  if (!isSoftball(sport)) return false;
-  const disciplines = disciplinesForPlan(plan);
-  return disciplines.includes('Pitching') && !disciplines.includes('Softball');
-}
